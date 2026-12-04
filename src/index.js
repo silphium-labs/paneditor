@@ -1,12 +1,11 @@
 /* @refresh reload */
-/* global document, globalThis */
-import { defaultState, StoreContext } from './state/store.js';
+/* global document window globalThis */
 
 import { enableDragDropTouch } from 'drag-drop-touch';
 
 import './index.css';
-import { parseOpen, printObject, printTag } from 'agast';
-import { buildEventFacade, native, render } from './components/jsx.js';
+import { printTag } from 'agast';
+import { buildEventFacade, render } from './components/jsx.js';
 import System from './components/System/System.js';
 import { send, signal } from './components/signal.js';
 
@@ -26,6 +25,17 @@ body.addEventListener('keydown', (e) => {
 
 body.addEventListener('keyup', (e) => {
   send(keyup, buildEventFacade(e));
+});
+
+window.addEventListener('drop', (e) => {
+  e.preventDefault();
+});
+
+window.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  // if (!dropZone.contains(e.target)) {
+  e.dataTransfer.dropEffect = 'copy';
+  // }
 });
 
 render([`<(System) { class: 'success' }>`, System({ keydown, keyup }), '</>'], root);

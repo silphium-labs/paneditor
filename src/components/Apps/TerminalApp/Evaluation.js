@@ -1,3 +1,4 @@
+import { evaluate, parse } from 'es0';
 import ls from './builtins/ls.js';
 import rm from './builtins/rm.js';
 import rmdir from './builtins/rmdir.js';
@@ -7,12 +8,29 @@ import tree from './builtins/tree.js';
 import classnames from 'classnames';
 import { buildOpen, OpenTag, parseTag, printOpen, printString } from 'agast';
 import Output from './Output.js';
-import { batch, send, signal } from '../../signal.js';
-import { freezeRecord, isDeepRecord } from '@bablr/agast-helpers/object';
-import { buildFlags } from '@bablr/agast-helpers/path';
+import { send, signal } from '../../signal.js';
+import { arrayValues, freezeRecord, isDeepRecord, isString } from '@bablr/agast-helpers/object';
+import { buildFlags, getRoot } from '@bablr/agast-helpers/path';
+import { m } from '@bablr/helpers/grammar';
+import { getCwd } from '../../../helpers.js';
+import { evaluateReturn } from '@bablr/stream-helpers';
+import { writeJSExpressionDeep } from '@bablr/helpers/builders';
+import Code from '../../Code/Code.js';
 
 let builtins = Object.assign(Object.create(null), {
-  ls(fs, cwd, args) {
+  *cd(target) {
+    let cwd = yield getCwd();
+    let nwd = [...arrayValues(cwd())];
+
+    if (target === '..') {
+      nwd.pop();
+    } else {
+      nwd.push(target);
+    }
+    send(cwd, freezeRecord(nwd));
+  },
+
+  ls(...args) {
     let argsIdx = 0;
 
     let dir;
@@ -25,15 +43,21 @@ let builtins = Object.assign(Object.create(null), {
     dir = arg;
     let flags = freezeRecord({ all: flagsStr.includes('a') });
 
-    return ls({ fs, cwd, dir, flags });
+    return ls({ dir, flags });
   },
+
   rm,
   rmdir,
   false: false_,
   tree,
 });
 
-export function* __Evaluation({ command, output, returnValue }) {
+export function* __Evaluation({ command, output, returnValue, previousTree }) {
+  // if (previousTree) {
+  //   debugger;
+  //   yield previousTree;
+  // }
+
   yield '<div { class: "evaluation" }>';
   yield '<div { class: "input" }>';
   yield '<span { class: "prompt" }>';
@@ -69,6 +93,14 @@ export function* __Evaluation({ command, output, returnValue }) {
 
   yield '<span { class: "status" } />';
   yield '<span { class: "message" } />';
+  if (returnValue()?.data) {
+    let data = returnValue()?.success ? returnValue().data : returnValue().data.reason;
+    if (data !== undefined) {
+      yield '<(Code)>';
+      yield Code({ data });
+      yield '</>';
+    }
+  }
   yield '</>';
   yield '</>';
 }
@@ -77,84 +109,87 @@ let Evaluation = ({ command, run, fs, cwd }) => {
   let returnValue = signal();
   let output = () => null;
 
-  if (run) {
-    output = () =>
-      (function* __output() {
-        try {
-          let text = command();
-
-          // TODO: this, better
-          let parts = text.split(' ');
-
-          let cmd = parts[0];
-
-          if (cmd === 'cd') {
-            let target = parts[1];
-
-            if (target === '..') {
-              cwd().pop();
-            } else {
-              cwd().push(target);
-            }
-          } else {
-            let builtin = builtins[cmd];
-
-            let args = parts.slice(1);
-            let builtin_ = builtin || (() => false_(['CMD_NOT_FOUND']));
-
-            let iter = builtin_(fs(), cwd(), args)[Symbol.iterator]();
+  return (node, previousTree) => {
+    if (run && !previousTree) {
+      output = () =>
+        (function* __output() {
+          try {
+            let text = command();
+            let tree = parse(m`_: <^_Expression />`, text);
+            let iter = evaluate(tree, builtins);
             let step;
+            let stepReturnValue;
+            let value = evaluateReturn(iter);
 
-            while (!(step = iter.next()).done) {
-              let tag_ = step.value;
-              let tag = parseTag(tag_);
+            if (parseTag(getRoot(tree)[0]).value.name === Symbol.for('CallExpression')) {
+              iter = value;
 
-              if (tag.type === OpenTag) {
-                let { type, name, literalValue, events, isSelfClosing } = tag.value;
+              while (!(step = iter.next(stepReturnValue)).done) {
+                stepReturnValue = undefined;
+                let { value } = step;
+                if (isString(value)) {
+                  let tag = parseTag(value);
 
-                let newTag = buildOpen(
-                  buildFlags(tag),
-                  type,
-                  'node',
-                  literalValue,
-                  freezeRecord({ name }),
-                  events,
-                  isSelfClosing,
-                );
+                  if (tag.type === OpenTag) {
+                    let { type, name, literalValue, events, isSelfClosing } = tag.value;
 
-                yield printOpen(newTag);
-              } else {
-                yield tag_;
+                    let newTag = buildOpen(
+                      buildFlags(tag.value),
+                      type,
+                      'node',
+                      literalValue,
+                      freezeRecord({ name }),
+                      events,
+                      isSelfClosing,
+                    );
+
+                    yield printOpen(newTag);
+                  } else {
+                    yield value;
+                  }
+                } else {
+                  let { verb } = value;
+
+                  switch (verb) {
+                    case 'getFs':
+                      stepReturnValue = fs;
+                      break;
+                    case 'getCwd':
+                      stepReturnValue = cwd;
+                      break;
+                    default:
+                      throw new Error();
+                  }
+                }
               }
-            }
 
-            let { value } = step;
+              value = step.value;
 
-            if (!isDeepRecord(value)) {
-              send(
-                returnValue,
-                freezeRecord({
+              if (!isDeepRecord(value)) {
+                value = freezeRecord({
                   success: false,
                   data: freezeRecord({ reason: 'BAD_RETURN_VALUE' }),
-                }),
-              );
+                });
+              }
             } else {
-              send(returnValue, value);
+              value = freezeRecord({ success: true, data: value });
             }
-          }
-        } catch (e) {
-          send(
-            returnValue,
-            freezeRecord({
-              success: false,
-              data: freezeRecord({ reason: 'EVAL_ERROR', message: e.message }),
-            }),
-          );
-        }
-      })();
-  }
 
-  return () => __Evaluation({ command, output, returnValue, fs, cwd });
+            send(returnValue, value);
+          } catch (e) {
+            send(
+              returnValue,
+              freezeRecord({
+                success: false,
+                data: freezeRecord({ reason: 'EVAL_ERROR', message: e.message }),
+              }),
+            );
+          }
+        })();
+    }
+
+    return __Evaluation({ command, output, returnValue, fs, cwd, previousTree });
+  };
 };
 
 export default Evaluation;

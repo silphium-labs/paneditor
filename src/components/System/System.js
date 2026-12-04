@@ -20,15 +20,14 @@ let System = ({ keydown, keyup }) => function* () {
   let cwd = signal(freezeRecord([]));
   let fs = signal(defaultFs);
 
-
-    yield '<div {class: "system"}>';
-      yield '<(SystemTray)>';
-   yield SystemTray({ activeApp, keydown, keyup });
-   yield '</>';
-   yield    '<(AppFrame)>';
-   yield     AppFrame({ activeApp, keydown, keyup, cwd, fs });
-   yield     '</>';
-   yield  '</>';
+  yield '<div {class: "system"}>';
+  yield   '<(SystemTray)>';
+  yield   SystemTray({ activeApp, keydown, keyup });
+  yield   '</>';
+  yield   '<(AppFrame)>';
+  yield   AppFrame({ activeApp, keydown, keyup, cwd, fs });
+  yield   '</>';
+  yield '</>';
 
 }
 

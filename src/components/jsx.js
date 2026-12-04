@@ -1,7 +1,7 @@
 /* global document */
 import { freezeRecord, isFunction, recordEntries } from '@bablr/agast-helpers/object';
 import { buildFlags, Path } from '@bablr/agast-helpers/path';
-import { continue_, getStreamIterator, wait } from '@bablr/stream-iterator';
+import { getStreamIterator } from '@bablr/stream-iterator';
 import {
   buildOpenTag,
   CloseTag,
@@ -117,9 +117,6 @@ function applyTagsToElement(el, tags) {
       if (tag.value.name) {
         node.setAttribute('name', tag.value.name?.description);
       }
-      if (tag.value.name) {
-        node.setAttribute('name', tag.value.name?.description);
-      }
       if (names) {
         node.setAttribute('class', names);
       }
@@ -170,6 +167,33 @@ export function buildEventFacade(e) {
       }
 
       return freezeRecord({ code, key, getModifiers });
+    }
+
+    case 'drop': {
+      let { items } = e.dataTransfer;
+
+      return [...items].map((item) => {
+        let { kind, type } = item;
+
+        switch (kind) {
+          case 'file':
+            debugger;
+            e.dataTransfer.items[0].getAsFileSystemHandle().then((bytes) => {
+              debugger;
+            });
+
+            break;
+          case 'string':
+            break;
+          default:
+            throw new Error();
+        }
+
+        // <* 'string' />
+        // <{__}> `file.js`: <File /> </>
+
+        return freezeRecord({});
+      });
     }
 
     default:

@@ -23,6 +23,8 @@ export function* __TerminalApp({ fs, cwd, command, evaluations, existingTree, ke
   {
     yield '<div { class: "terminal-app" }>';
     if (BList.getSize(evaluations())) {
+      // use solid component developed for tree view?
+      // it could incrementally redraw a btree
       for (let { command } of BList.traverse(evaluations())) {
         yield    '<(Evaluation)>'; yield Evaluation({ command, run: true, fs, cwd }); yield '</>';
       }
@@ -38,18 +40,36 @@ export function* __TerminalApp({ fs, cwd, command, evaluations, existingTree, ke
     if (e.code === 'Enter') {
       let command_ = command();
       batch(() => {
-        send(
-          evaluations,
-          BList.push(
+        let newEvaluations = evaluations();
+
+        if (BList.getSize(newEvaluations)) {
+          newEvaluations = BList.replaceAt(
+            -1,
             freezeRecord({
-              fs,
-              cwd,
+              fs: () => {
+                throw new Error();
+              },
+              cwd: () => {
+                throw new Error();
+              },
               command: () => command_,
+              result: null,
             }),
-            evaluations(),
-          ),
+            newEvaluations,
+          );
+        }
+
+        newEvaluations = BList.push(
+          freezeRecord({
+            fs,
+            cwd,
+            command: () => command_,
+            result: null,
+          }),
+          newEvaluations,
         );
 
+        send(evaluations, newEvaluations);
         send(command, undefined);
       });
 
