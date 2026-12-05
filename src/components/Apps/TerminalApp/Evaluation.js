@@ -1,12 +1,13 @@
 import { evaluate, parse } from 'es0';
 import ls from './builtins/ls.js';
+import parse_ from './builtins/parse.js';
 import rm from './builtins/rm.js';
 import rmdir from './builtins/rmdir.js';
 import false_ from './builtins/false.js';
 import tree from './builtins/tree.js';
 
 import classnames from 'classnames';
-import { buildOpen, OpenTag, parseTag, printOpen, printString } from 'agast';
+import { buildOpen, OpenTag, parseTag, printTag, printOpen, printString } from 'agast';
 import Output from './Output.js';
 import { send, signal } from '../../signal.js';
 import { arrayValues, freezeRecord, isDeepRecord, isString } from '@bablr/agast-helpers/object';
@@ -14,7 +15,6 @@ import { buildFlags, getRoot } from '@bablr/agast-helpers/path';
 import { m } from '@bablr/helpers/grammar';
 import { getCwd } from '../../../helpers.js';
 import { evaluateReturn } from '@bablr/stream-helpers';
-import { writeJSExpressionDeep } from '@bablr/helpers/builders';
 import Code from '../../Code/Code.js';
 
 let builtins = Object.assign(Object.create(null), {
@@ -46,6 +46,7 @@ let builtins = Object.assign(Object.create(null), {
     return ls({ dir, flags });
   },
 
+  parse: parse_,
   rm,
   rmdir,
   false: false_,
@@ -133,17 +134,21 @@ let Evaluation = ({ command, run, fs, cwd }) => {
                   if (tag.type === OpenTag) {
                     let { type, name, literalValue, events, isSelfClosing } = tag.value;
 
-                    let newTag = buildOpen(
-                      buildFlags(tag.value),
-                      type,
-                      'node',
-                      literalValue,
-                      freezeRecord({ name }),
-                      events,
-                      isSelfClosing,
-                    );
+                    if (printTag(tag) === '<^>') {
+                      yield value;
+                    } else {
+                      let newTag = buildOpen(
+                        buildFlags(tag.value),
+                        type,
+                        'node',
+                        literalValue,
+                        freezeRecord({ name }),
+                        events,
+                        isSelfClosing,
+                      );
 
-                    yield printOpen(newTag);
+                      yield printOpen(newTag);
+                    }
                   } else {
                     yield value;
                   }

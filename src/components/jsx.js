@@ -1,17 +1,20 @@
 /* global document */
 import { freezeRecord, isFunction, recordEntries } from '@bablr/agast-helpers/object';
-import { buildFlags, Path } from '@bablr/agast-helpers/path';
+import { buildFlags, nodeIsComplete, Path } from '@bablr/agast-helpers/path';
 import { getStreamIterator } from '@bablr/stream-iterator';
 import {
+  buildNode,
   buildOpenTag,
   CloseTag,
   Function,
+  GapTag,
   LiteralTag,
   OpenTag,
   parseOpen,
   parseTag,
   printTag,
   Property,
+  ShiftTag,
   traverseChildrenInner,
   TreeNode,
 } from 'agast';
@@ -208,7 +211,10 @@ function __render(component, htmlRoot, startIndex_, endIndex) {
     return createComponentEffect(() => {
       let iter = component()[Symbol.iterator]();
       let stack = [];
+      let holdingHTMLNode = null;
+      let holding = null;
       let step;
+      let shiftStack = [];
       let resultPath = null;
       let htmlNode = htmlRoot;
       let componentPath = null;
@@ -261,7 +267,10 @@ function __render(component, htmlRoot, startIndex_, endIndex) {
               let { isComponent, name, literalValue, attributes, events, isSelfClosing } =
                 tag.value;
 
-              if (isComponent || componentPath) {
+              if (printTag(tag) === '<^>') {
+                shiftStack.push(resultPath);
+                resultPath = null;
+              } else if (isComponent || componentPath) {
                 stack.push({ iter, resultPath, componentPath });
                 componentPath = null;
 
@@ -331,7 +340,17 @@ function __render(component, htmlRoot, startIndex_, endIndex) {
             }
 
             case CloseTag: {
-              if (componentPath) {
+              if (
+                resultPath &&
+                !resultPath.depth &&
+                nodeIsComplete(resultPath.node) &&
+                shiftStack.length
+              ) {
+                let { node } = resultPath;
+                resultPath = shiftStack.pop();
+
+                resultPath = Path.advance(resultPath, node);
+              } else if (componentPath) {
                 let { depth } = componentPath;
                 componentPath = Path.advance(componentPath, tag_);
 
@@ -374,6 +393,32 @@ function __render(component, htmlRoot, startIndex_, endIndex) {
                 // }
               }
 
+              break;
+            }
+
+            case ShiftTag: {
+              holdingHTMLNode = htmlNode;
+              holding = resultPath.node;
+
+              htmlNode = htmlNode.parentElement;
+              resultPath = resultPath.parent;
+              break;
+            }
+
+            case GapTag: {
+              if (holdingHTMLNode) {
+                htmlNode.append(holdingHTMLNode);
+                holdingHTMLNode = null;
+                startIndex = 1;
+              }
+
+              let node = holding || buildNode(['<//>']);
+
+              if (componentPath) {
+                componentPath = Path.advance(componentPath, node);
+              } else if (resultPath) {
+                resultPath = Path.advance(resultPath, node);
+              }
               break;
             }
 

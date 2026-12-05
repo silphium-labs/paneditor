@@ -1,49 +1,30 @@
-import { parseTag, printString } from 'agast';
-import { get } from '@bablr/agast-helpers/path';
+import { isValidNode, parseTag, printString } from 'agast';
 import { streamFromTree } from '@bablr/agast-helpers/stream';
 import { CloseTag, OpenTag } from '@bablr/agast-helpers/symbols';
-// import { fs } from '../filesystem.js';
 
-import { StreamIterable } from '@bablr/stream-iterator';
 import { freezeRecord } from '@bablr/agast-helpers/object';
+import { writeTag } from '@bablr/helpers/builders';
 
-function* __tree(args) {
-  let { 0: file } = args;
-
-  if (!file) {
-    return freezeRecord({ success: false, data: freezeRecord({ reason: 'BAD_ARGS' }) });
-  }
-
-  let resolvedPath = cwd.concat([file]);
-
-  let existing = get(resolvedPath, fs);
-
-  if (!existing) {
-    return freezeRecord({ success: false, data: freezeRecord({ reason: 'FILE_NOT_FOUND' }) });
-  }
-
+function* tree(stream) {
   let first = true;
   let depth = 0;
-  for (let tag of streamFromTree(existing)) {
+  for (let tag of isValidNode(stream) ? streamFromTree(stream) : stream) {
     if (!first) yield String.raw`<* '\n' />`;
     let tag_ = parseTag(tag);
 
-    debugger;
     if (tag_.type === CloseTag) --depth;
 
-    yield String.raw`<* ${printString('  '.repeat(depth))} />`;
+    if (depth) {
+      yield String.raw`<* ${printString('  '.repeat(depth))} />`;
+    }
 
-    yield* streamFromTree(buildTag(tag_));
+    yield* writeTag(tag);
 
     if (tag_.type === OpenTag && !tag_.value.isSelfClosing) ++depth;
     first = false;
   }
 
-  return deepFreezeRecord({ success: true, data: undefined });
+  return freezeRecord({ success: true, data: undefined });
 }
-
-let tree = (args) => {
-  return new StreamIterable(__tree(args));
-};
 
 export default tree;

@@ -1,3 +1,12 @@
 .appFrame {
-  height: 100%;
+  flex-grow: 1;
+  position: relative;
+}
+
+.jail {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  left: 0;
 }

@@ -15,6 +15,10 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+* {
+  white-space: pre;
+}
+
 a {
   font-weight: 500;
   color: #afab9d;

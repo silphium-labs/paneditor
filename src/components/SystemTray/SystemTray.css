@@ -1,8 +1,8 @@
 .systemTray {
   display: flex;
   justify-content: space-between;
+  /* line-height: 22px; */
   padding: 4px;
-  height: 24px;
 
   background-color: rgb(57, 40, 40);
   border-bottom: 1px solid #553c3c;
