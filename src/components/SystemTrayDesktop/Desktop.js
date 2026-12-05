@@ -1,6 +1,6 @@
 import './Desktop.css';
 import { on, send } from '../signal.js';
-import { jsx } from '../jsx.js';
+import { jsx } from '../../helpers.js';
 import DesktopApp from '../Apps/DesktopApp/DesktopApp.js';
 
 export function* __Desktop({ activeApp }) {

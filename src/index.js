@@ -38,4 +38,4 @@ window.addEventListener('dragover', (e) => {
   // }
 });
 
-render([`<(System) { class: 'success' }>`, System({ keydown, keyup }), '</>'], root);
+render([`<(System)>`, System({ keydown, keyup }), '</>'], root);

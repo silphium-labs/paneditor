@@ -2,7 +2,7 @@ import TerminalApp from '../Apps/TerminalApp/TerminalApp.js';
 
 import './Terminal.css';
 import { on, send } from '../signal.js';
-import { jsx } from '../jsx.js';
+import { jsx } from '../../helpers.js';
 
 export function* __Terminal({ activeApp }) {
   let { click } = yield* jsx(

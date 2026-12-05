@@ -7,7 +7,7 @@ import { getFs, getCwd } from '../../../../helpers.js';
 function* ls({ dir, flags = freezeRecord({ all: false }) }) {
   let fs = (yield getFs())();
   let cwd = (yield getCwd())();
-  debugger;
+
   let resolvedDir = dir ? [].concat(cwd, [dir]) : cwd;
 
   let target = resolvedDir.length ? get(resolvedDir, fs) : fs;
