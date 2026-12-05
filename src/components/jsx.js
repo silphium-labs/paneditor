@@ -412,7 +412,7 @@ function __render(component, htmlRoot, startIndex_, endIndex) {
                 nodeIsComplete(arrayLast(resultPath)) &&
                 shiftStack.length
               ) {
-                let { node } = resultPath;
+                let node = arrayLast(resultPath);
                 resultPath = shiftStack.pop();
 
                 advanceMutablePath(resultPath, node);
