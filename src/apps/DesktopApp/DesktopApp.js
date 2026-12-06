@@ -1,8 +1,9 @@
 import './DesktopApp.css';
-import { on } from '../../signal.js';
+import { on } from '../../components/signal.js';
 import { get } from '@bablr/agast-helpers/path';
 import { parseTag, printString } from 'agast';
 import * as Node from 'agast/node';
+import { freezeRecord } from '@bablr/agast-helpers/object';
 
 export function* __DesktopApp({ fs }) {
   let folder = get('Desktop', fs());
@@ -27,4 +28,4 @@ let DesktopApp =
   () =>
     __DesktopApp({ fs });
 
-export default DesktopApp;
+export default freezeRecord({ name: 'desktop', component: DesktopApp });

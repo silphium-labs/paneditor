@@ -2,6 +2,7 @@
 import Terminal from '../SystemTrayTerminal/Terminal.js';
 import Desktop from '../SystemTrayDesktop/Desktop.js';
 import Clock from '../SystemTrayClock/Clock.js';
+import URL from '../URL/URL.js';
 import './SystemTray.css';
 
 // prettier-ignore
@@ -11,9 +12,9 @@ let SystemTray = ({ activeApp }) => function* () {
     '<div { class: "leftIcons" }>',
       '<(Terminal)>', Terminal({ activeApp }), '</>',
     '</>',
+    '<(URL)>', URL({ activeApp }), '</>',
     '<div { class: "rightIcons" }>',
       // '<(AppTray)>', AppTray, '</>',
-      // '<(URL)>', URL, '</>',
       '<(Desktop)>', Desktop({ activeApp }), '</>',
       '<(SystemTrayClock)>', Clock(), '</>',
     '</>',

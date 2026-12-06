@@ -1,7 +1,29 @@
 .url {
   display: inline-block;
   width: 30%;
-  background-color: #171717;
-  padding: 0 10px;
+  background-color: #242424;
+  padding-right: 10px;
   border-radius: 6px;
+  position: relative;
+
+  &::after {
+    content: ' ';
+    border-radius: 6px;
+    border: 2px solid hsl(0, 30%, 30%);
+    position: absolute;
+    top: -2px;
+    left: -2px;
+    right: -2px;
+    bottom: -2px;
+  }
+
+  .segment {
+    display: inline-block;
+    margin-right: 0.2em;
+  }
+
+  .os-segment {
+    padding: 0 6px;
+    background-color: hsl(0, 30%, 30%);
+  }
 }

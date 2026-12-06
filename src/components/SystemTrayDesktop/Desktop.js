@@ -1,7 +1,7 @@
 import './Desktop.css';
 import { on, send } from '../signal.js';
 import { jsx } from '../../helpers.js';
-import DesktopApp from '../Apps/DesktopApp/DesktopApp.js';
+import DesktopApp from '../../apps/DesktopApp/DesktopApp.js';
 
 export function* __Desktop({ activeApp }) {
   let { click } = yield* jsx(

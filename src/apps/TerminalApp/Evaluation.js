@@ -9,13 +9,13 @@ import tree from './builtins/tree.js';
 import classnames from 'classnames';
 import { buildOpen, OpenTag, parseTag, printTag, printOpen, printString } from 'agast';
 import Output from './Output.js';
-import { send, signal } from '../../signal.js';
+import { send, signal } from '../../components/signal.js';
 import { arrayValues, freezeRecord, isDeepRecord, isString } from '@bablr/agast-helpers/object';
 import { buildFlags, getRoot } from '@bablr/agast-helpers/path';
 import { m } from '@bablr/helpers/grammar';
-import { getCwd } from '../../../helpers.js';
+import { getCwd } from '../../helpers.js';
 import { evaluateReturn } from '@bablr/stream-helpers';
-import Code from '../../Code/Code.js';
+import Code from '../../components/Code/Code.js';
 
 let builtins = Object.assign(Object.create(null), {
   *cd(target) {

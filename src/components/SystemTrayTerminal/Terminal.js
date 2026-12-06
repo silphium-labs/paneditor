@@ -1,4 +1,4 @@
-import TerminalApp from '../Apps/TerminalApp/TerminalApp.js';
+import TerminalApp from '../../apps/TerminalApp/TerminalApp.js';
 
 import './Terminal.css';
 import { on, send } from '../signal.js';

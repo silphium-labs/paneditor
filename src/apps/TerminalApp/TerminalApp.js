@@ -1,5 +1,5 @@
 import './TerminalApp.css';
-import { batch, on, send, signal } from '../../signal.js';
+import { batch, on, send, signal } from '../../components/signal.js';
 import { freezeRecord } from '@bablr/agast-helpers/object';
 import * as BList from '@bablr/agast-helpers/b-list';
 import Evaluation from './Evaluation.js';
@@ -95,4 +95,4 @@ let TerminalApp = ({ fs, cwd, keydown }) => {
     __TerminalApp({ fs, cwd, keydown, command, evaluations, existingTree });
 };
 
-export default TerminalApp;
+export default freezeRecord({ name: 'terminal', component: TerminalApp });

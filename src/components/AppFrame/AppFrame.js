@@ -6,7 +6,7 @@ let AppFrame = ({ keydown, keyup, cwd, fs, activeApp }) => function* () {
   yield '<div { class: "jail" }>';
   if (activeApp()) {
     yield '<(App)>';
-    yield activeApp()({ cwd, fs, keydown, keyup });
+    yield activeApp().component({ cwd, fs, keydown, keyup });
     yield '</>';
   }
   yield '</>';

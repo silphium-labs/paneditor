@@ -2,7 +2,7 @@ import * as Tags from '@bablr/agast-helpers/tags';
 import { get } from '@bablr/agast-helpers/path';
 import { freezeRecord } from '@bablr/agast-helpers/object';
 import { parseTag, printString } from 'agast';
-import { getFs, getCwd } from '../../../../helpers.js';
+import { getFs, getCwd } from '../../../helpers.js';
 
 function* ls({ dir, flags = freezeRecord({ all: false }) }) {
   let fs = (yield getFs())();
