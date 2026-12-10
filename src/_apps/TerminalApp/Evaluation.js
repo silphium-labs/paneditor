@@ -1,13 +1,17 @@
 import { evaluate, parse } from 'es0';
 import ls from './builtins/ls.js';
 import parse_ from './builtins/parse.js';
+import parseAs from './builtins/parse-as.js';
 import rm from './builtins/rm.js';
 import rmdir from './builtins/rmdir.js';
 import false_ from './builtins/false.js';
 import tree from './builtins/tree.js';
 
+import json from '@bablr/language-en-json';
+
 import classnames from 'classnames';
 import { buildOpen, OpenTag, parseTag, printTag, printOpen, printString } from 'agast';
+import Command from './Command.js';
 import Output from './Output.js';
 import { send, signal } from '../../components/signal.js';
 import { arrayValues, freezeRecord, isDeepRecord, isString } from '@bablr/agast-helpers/object';
@@ -47,6 +51,8 @@ let builtins = Object.assign(Object.create(null), {
   },
 
   parse: parse_,
+  parseAs,
+  json,
   rm,
   rmdir,
   false: false_,
@@ -62,16 +68,14 @@ export function* __Evaluation({ command, output, returnValue, previousTree }) {
   yield '<div { class: "evaluation" }>';
   yield '<div { class: "input" }>';
   yield '<span { class: "prompt" }>';
-  yield '">_\u00a0"';
+  yield '"> "';
   yield '</>';
-  yield '<span { class: "command" }>';
-  if (command()) {
-    yield printString(command());
-  }
+  yield '<(Command)>';
+  yield Command({ command });
   yield '</>';
-  if (!output() && !returnValue()) {
-    yield '<span { class: "cursor" } />';
-  }
+  // if (!output() && !returnValue()) {
+  //   yield '<span { class: "cursor" } />';
+  // }
   yield '</>';
 
   if (output()) {

@@ -1,6 +1,7 @@
 /* global document */
 import {
   arrayLast,
+  arrayValues,
   freezeRecord,
   isFunction,
   isString,
@@ -11,6 +12,7 @@ import { getStreamIterator } from '@bablr/stream-iterator';
 import {
   buildNode,
   buildOpenTag,
+  buildReference,
   CloseTag,
   Function,
   GapTag,
@@ -20,6 +22,7 @@ import {
   parseOpen,
   parseTag,
   parseTagType,
+  printReference,
   printTag,
   Property,
   ShiftTag,
@@ -35,6 +38,10 @@ import {
 } from './signal.js';
 import classNames from 'classnames';
 import { streamFromTree } from 'bablr/enhanceable';
+
+let { body } = document;
+
+body.innerText = '';
 
 let porcelain = { porcelain: true };
 
@@ -87,8 +94,8 @@ function* wrap(value) {
   return value;
 }
 
-export const render = (component, htmlRoot) => {
-  let iter = __render(() => component, htmlRoot)[Symbol.iterator]();
+export const render = (component) => {
+  let iter = __render(() => component, body)[Symbol.iterator]();
   let step;
   do {
     step = iter.next();
@@ -147,14 +154,7 @@ function applyTagsToElement(el, tags) {
     if (tag.type === LiteralTag || (tag.type === OpenTag && tag.value.literalValue)) {
       let literalValue = tag.type === LiteralTag ? tag.value : tag.value.literalValue;
 
-      let lines = literalValue.value.split(/\r\n|\r|\n/g);
-
-      let first = true;
-      for (let line of lines) {
-        if (!first) el.append(document.createElement('br'));
-        el.append(document.createTextNode(line));
-        first = false;
-      }
+      el.append(document.createTextNode(literalValue.value));
     }
 
     if (tag.type === CloseTag || (tag.type === OpenTag && tag.value.isSelfClosing)) {
@@ -168,6 +168,9 @@ function applyTagsToElement(el, tags) {
 }
 
 export function buildEventFacade(e) {
+  let preventDefault = e.preventDefault.bind(e);
+  let stopPropagation = e.stopPropagation.bind(e);
+
   switch (e.type) {
     case 'keydown':
     case 'keyup': {
@@ -185,38 +188,70 @@ export function buildEventFacade(e) {
         key = null;
       }
 
-      return freezeRecord({ code, key, getModifiers });
-    }
-
-    case 'drop': {
-      let { items } = e.dataTransfer;
-
-      return [...items].map((item) => {
-        let { kind, type } = item;
-
-        switch (kind) {
-          case 'file':
-            debugger;
-            e.dataTransfer.items[0].getAsFileSystemHandle().then((bytes) => {
-              debugger;
-            });
-
-            break;
-          case 'string':
-            break;
-          default:
-            throw new Error();
-        }
-
-        // <* 'string' />
-        // <{__}> `file.js`: <File /> </>
-
-        return freezeRecord({});
+      return freezeRecord({
+        preventDefault,
+        stopPropagation,
+        data: freezeRecord({ code, key, getModifiers }),
       });
     }
 
+    case 'drop': {
+      // if this is a string-ish drop:
+
+      let data;
+      if (!e.dataTransfer.files.length) {
+        // <* 'string' />
+        throw new Error('not implemented');
+      } else {
+        // else
+
+        // <{__}> `file.js`: <File /> </>
+
+        if (!e.dataTransfer.items[0].webkitGetAsEntry) {
+          throw new Error(`Your browser does not support file drag and drop`);
+        }
+
+        let gapNodeItems = new WeakMap();
+
+        function* getGapNodeTags(gapNode) {
+          let items = gapNodeItems.get(gapNode);
+
+          for (let item of arrayValues(items)) {
+            let entry = item.webkitGetAsEntry();
+            debugger;
+            yield printReference(buildReference(null, entry.name));
+            if (entry.isDirectory()) {
+              yield '<Directory>';
+              let gapNode = buildNode(['<//>']);
+              gapNodeItems.set(gapNode, items_);
+              yield gapNode;
+              yield '</>';
+            } else if (entry.isFile()) {
+              yield '<File>';
+              let gapNode = buildNode(['<//>']);
+              gapNodeItems.set(gapNode, file);
+              yield gapNode;
+              yield '</>';
+            } else {
+              throw new Error('not implemented');
+            }
+          }
+        }
+        let gapNode = buildNode(['<//>']);
+
+        gapNodeItems.set(gapNode, e.dataTransfer.items);
+
+        data = freezeRecord({
+          gapNode,
+          getGapNodeTags,
+        });
+      }
+
+      return freezeRecord({ preventDefault, stopPropagation, data });
+    }
+
     default:
-      return freezeRecord({});
+      return freezeRecord({ preventDefault, stopPropagation, data: undefined });
   }
 }
 
@@ -262,15 +297,15 @@ let advanceMutablePath = (path, tag) => {
   if (tag_.type === CloseTag || (tag_.type === OpenTag && tag_.value.isSelfClosing)) {
     let finishedNode = freezeNode(node);
 
-    if (path.length > 1) {
-      path.pop();
+    path.pop();
 
+    if (path.length) {
       advanceMutablePath(path, finishedNode);
     }
   }
 };
 
-function __render(component, htmlRoot, startIndex_, endIndex) {
+function __render(component, htmlRoot, startIndex_, endIndex, resultPathStack = []) {
   let returnSignal = signal();
 
   return createComponentRoot(() => {
@@ -311,8 +346,6 @@ function __render(component, htmlRoot, startIndex_, endIndex) {
 
               if (sigilTag.value.isComponent) {
                 stack.push({ iter, resultPath, componentPath });
-                componentPath = [];
-                resultPath = [];
 
                 let fn = node[1];
 
@@ -322,8 +355,10 @@ function __render(component, htmlRoot, startIndex_, endIndex) {
                     htmlNode,
                     htmlNode.children.length,
                     htmlNode.children.length,
+                    [resultPath, resultPathStack],
                   );
                 });
+
                 continue loop;
               }
               break;
@@ -345,9 +380,17 @@ function __render(component, htmlRoot, startIndex_, endIndex) {
                 startIndexes.push(startIndex);
                 startIndex = 0;
               } else {
+                let isBody = htmlNode === body && name === Symbol.for('body');
+
+                if (!isBody && !resultPath.length && !resultPathStack.length) throw new Error();
+
                 advanceMutablePath(resultPath, tag_);
 
-                let newNode = name ? document.createElement(name.description) : null;
+                let newNode = name
+                  ? isBody
+                    ? body
+                    : document.createElement(name.description)
+                  : null;
 
                 for (let { 0: key, 1: value } of recordEntries(attributes)) {
                   newNode.setAttribute(key, value);
@@ -362,10 +405,12 @@ function __render(component, htmlRoot, startIndex_, endIndex) {
                   }
                 }
 
-                if (startIndex !== undefined && startIndex < htmlNode.children.length) {
-                  htmlNode.replaceChild(newNode, htmlNode.children[startIndex]);
-                } else {
-                  htmlNode.append(newNode);
+                if (!isBody) {
+                  if (startIndex !== undefined && startIndex < htmlNode.children.length) {
+                    htmlNode.replaceChild(newNode, htmlNode.children[startIndex]);
+                  } else {
+                    htmlNode.append(newNode);
+                  }
                 }
 
                 returnValue = Object.create(null);
@@ -418,18 +463,16 @@ function __render(component, htmlRoot, startIndex_, endIndex) {
                 advanceMutablePath(resultPath, node);
               } else if (componentPath.length) {
                 let depth = componentPath.length - 1;
+
+                let topPathFrame = arrayLast(componentPath);
+
                 advanceMutablePath(componentPath, tag_);
 
                 startIndex = startIndexes.pop() + 1;
 
-                let finishedNode = depth
-                  ? arrayLast(arrayLast(componentPath))[4]
-                  : arrayLast(componentPath);
+                let finishedNode = depth ? arrayLast(topPathFrame)[4] : topPathFrame;
 
                 if (parseTag(finishedNode[0]).value.isComponent) {
-                  componentPath = [];
-                  resultPath = [];
-
                   let fn = finishedNode[1];
 
                   let startIndex_ = startIndex;
@@ -442,22 +485,24 @@ function __render(component, htmlRoot, startIndex_, endIndex) {
                       htmlNode_,
                       htmlNode_.children.length,
                       htmlNode_.children.length,
+                      [resultPath, resultPathStack],
                     );
                   });
 
                   continue loop;
                 }
               } else {
-                let lastResultPath = resultPath;
+                let finishedHtmlNode = htmlNode;
+
+                finishedHtmlNode.agAST = arrayLast(resultPath);
+
+                htmlNode = htmlNode.parentElement;
+
                 advanceMutablePath(resultPath, tag_);
 
+                freezeNode(finishedHtmlNode.agAST);
+
                 startIndex = startIndexes.pop() + 1;
-
-                htmlNode.agAST = arrayLast(resultPath);
-
-                // if (lastResultPath.depth) {
-                htmlNode = htmlNode.parentElement;
-                // }
               }
 
               break;
@@ -483,7 +528,7 @@ function __render(component, htmlRoot, startIndex_, endIndex) {
 
               if (componentPath.length) {
                 advanceMutablePath(componentPath, node);
-              } else if (resultPath) {
+              } else if (resultPath.length) {
                 advanceMutablePath(resultPath, node);
               }
               break;
@@ -492,7 +537,7 @@ function __render(component, htmlRoot, startIndex_, endIndex) {
             case LiteralTag: {
               if (componentPath.length) {
                 advanceMutablePath(componentPath, tag_);
-              } else if (resultPath) {
+              } else if (resultPath.length) {
                 advanceMutablePath(resultPath, tag_);
 
                 let textNode = document.createTextNode(tag.value.value);
@@ -504,7 +549,7 @@ function __render(component, htmlRoot, startIndex_, endIndex) {
             default: {
               if (componentPath.length) {
                 advanceMutablePath(componentPath, tag_);
-              } else if (resultPath) {
+              } else if (resultPath.length) {
                 advanceMutablePath(resultPath, tag_);
               }
               break;
@@ -512,20 +557,20 @@ function __render(component, htmlRoot, startIndex_, endIndex) {
           }
         }
 
-        if (!htmlNode.agAST) {
-          htmlNode = htmlNode.lastChild;
-        }
+        let finishedNode = htmlNode.lastChild.agAST;
 
-        let finishedNode = resultPath?.node || htmlNode.agAST;
+        if (!nodeIsComplete(finishedNode)) throw new Error();
 
         send(returnSignal, finishedNode);
+
+        if (resultPath.length) throw new Error();
 
         returnValue = returnSignal;
 
         if (!stack.length) break;
 
         ({ iter, resultPath, componentPath } = stack.pop());
-        htmlNode = htmlNode.parentElement;
+        // htmlNode = htmlNode.parentElement;
 
         if (componentPath.length) {
           advanceMutablePath(componentPath, finishedNode);

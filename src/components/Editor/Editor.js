@@ -25,7 +25,6 @@ import {
   nodeBindings,
 } from '../../state/store.js';
 import {
-  get,
   buildStubNode,
   printReferenceTag,
   streamFromTree,
@@ -46,7 +45,6 @@ import {
   GapTag,
   EmbeddedNode,
   ShiftTag,
-  node,
 } from '@bablr/agast-helpers/symbols';
 import { debugEnhancers } from '@bablr/helpers/enhancers';
 
@@ -135,18 +133,13 @@ function Editor() {
         let existingHtmlNode = nodeBindings.get(node);
 
         if (existingHtmlNode) {
-          stack.value.fragment = (
-            <>
-              {stack.value.fragment}
-              {existingHtmlNode}
-            </>
-          );
+          stack.value.fragment = [stack.value.fragment, existingHtmlNode];
           tagPath = TagPath.from(path, -1);
         } else {
           stack = stack.push({
             type,
             node,
-            fragment: <></>,
+            fragment: [],
           });
         }
       }
@@ -156,12 +149,10 @@ function Editor() {
         stack = stack.replace({
           node: stack.value.node,
           type: stack.value.type,
-          fragment: (
-            <>
-              {stack.value.fragment}
-              {[...joinWith(<br />, value.replace(/ /g, '\u00a0').split('\n'))]}
-            </>
-          ),
+          fragment: [
+            stack.value.fragment,
+            [...joinWith(<br />, value.replace(/ /g, '\u00a0').split('\n'))],
+          ],
         });
       }
 

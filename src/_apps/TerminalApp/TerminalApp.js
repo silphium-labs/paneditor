@@ -3,11 +3,12 @@ import { batch, on, send, signal } from '../../components/signal.js';
 import { freezeRecord } from '@bablr/agast-helpers/object';
 import * as BList from '@bablr/agast-helpers/b-list';
 import Evaluation from './Evaluation.js';
+import { buildNode } from 'agast';
 
 let applyEvent = (str, evt) => {
   let result = str || '';
 
-  let { code, key } = evt;
+  let { code, key } = evt.data;
 
   if (key != null) {
     result += key;
@@ -37,7 +38,7 @@ export function* __TerminalApp({ fs, cwd, command, evaluations, existingTree, ke
   }
 
   on(keydown, (e) => {
-    if (e.code === 'Enter') {
+    if (e.data.code === 'Enter') {
       let command_ = command();
       batch(() => {
         let newEvaluations = evaluations();
@@ -88,7 +89,10 @@ export function* __TerminalApp({ fs, cwd, command, evaluations, existingTree, ke
 }
 
 let TerminalApp = ({ fs, cwd, keydown }) => {
-  let command = signal();
+  let command = signal('');
+  // let command = signal(
+  //   buildNode(['<_Expression>', buildNode(['_:', '', '', '', buildNode(['<//>'])])]),
+  // );
   let evaluations = signal(BList.fromValues([]));
 
   return (_node, existingTree) =>

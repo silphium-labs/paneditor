@@ -27,6 +27,7 @@ let System = ({ keydown, keyup }) => function* () {
   yield   '<(AppFrame)>';
   yield   AppFrame({ activeApp, keydown, keyup, cwd, fs });
   yield   '</>';
+  debugger
   yield '</>';
 }
 

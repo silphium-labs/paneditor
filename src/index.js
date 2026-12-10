@@ -1,5 +1,4 @@
-/* @refresh reload */
-/* global document window globalThis */
+/* globalThis */
 
 import { enableDragDropTouch } from 'drag-drop-touch';
 
@@ -16,26 +15,35 @@ enableDragDropTouch();
 let keydown = signal();
 let keyup = signal();
 
-let { body } = document;
-let root = document.getElementById('root');
+// body.addEventListener('keydown', (e) => {
+//   send(keydown, buildEventFacade(e));
+// });
 
-body.addEventListener('keydown', (e) => {
-  send(keydown, buildEventFacade(e));
-});
+// body.addEventListener('keyup', (e) => {
+//   send(keyup, buildEventFacade(e));
+// });
 
-body.addEventListener('keyup', (e) => {
-  send(keyup, buildEventFacade(e));
-});
+// body.addEventListener('drop', (e) => {
+//   e.preventDefault();
+// });
 
-window.addEventListener('drop', (e) => {
-  e.preventDefault();
-});
+// body.addEventListener('dragover', (e) => {
+//   e.preventDefault();
+//   // if (!dropZone.contains(e.target)) {
+//   e.dataTransfer.dropEffect = 'copy';
+//   // }
+// });
 
-window.addEventListener('dragover', (e) => {
-  e.preventDefault();
-  // if (!dropZone.contains(e.target)) {
-  e.dataTransfer.dropEffect = 'copy';
-  // }
-});
+// somehow we are ending up with <body> </body>
+// it's not there in view-source
 
-render([`<(System)>`, System({ keydown, keyup }), '</>'], root);
+function* Body() {
+  let { keydown, keyup } = yield `<body @{ keydown, keyup }>`;
+  yield `<(System)>`;
+  yield System({ keydown, keyup });
+  yield '</>';
+  debugger;
+  // yield '</>';
+}
+
+render(Body());

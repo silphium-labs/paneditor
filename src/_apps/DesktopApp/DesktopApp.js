@@ -18,7 +18,7 @@ export function* __DesktopApp({ fs }) {
   }
   yield '</>';
 
-  on(drop, () => {
+  on(drop, (e) => {
     debugger;
   });
 }

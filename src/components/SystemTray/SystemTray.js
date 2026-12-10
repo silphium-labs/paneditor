@@ -7,19 +7,17 @@ import './SystemTray.css';
 
 // prettier-ignore
 let SystemTray = ({ activeApp }) => function* () {
-  yield* [
-   '<div { class: "systemTray" }>',
-    '<div { class: "leftIcons" }>',
-      '<(Terminal)>', Terminal({ activeApp }), '</>',
-    '</>',
-    '<(URL)>', URL({ activeApp }), '</>',
-    '<div { class: "rightIcons" }>',
-      // '<(AppTray)>', AppTray, '</>',
-      '<(Desktop)>', Desktop({ activeApp }), '</>',
-      '<(SystemTrayClock)>', Clock(), '</>',
-    '</>',
-  '</>',
-  ];
+  yield '<div { class: "systemTray" }>';
+  yield  '<div { class: "leftIcons" }>';
+  yield*    ['<(Terminal)>', Terminal({ activeApp }), '</>'];
+  yield  '</>';
+  yield*  ['<(URL)>', URL({ activeApp }), '</>'];
+  yield  '<div { class: "rightIcons" }>';
+      // '<(AppTray)>', AppTray, '</>';
+  yield*    ['<(Desktop)>', Desktop({ activeApp }), '</>'];
+  yield*    ['<(SystemTrayClock)>', Clock(), '</>'];
+  yield  '</>';
+  yield '</>';
 }
 
 export default SystemTray;

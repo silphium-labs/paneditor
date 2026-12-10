@@ -92,3 +92,14 @@
     border-right: 1px solid white;
   }
 }
+
+.command {
+  .gap {
+    background: lightgrey;
+    display: inline-block;
+    width: 1em;
+    height: 16px;
+    vertical-align: middle;
+    margin-top: -3px;
+  }
+}
