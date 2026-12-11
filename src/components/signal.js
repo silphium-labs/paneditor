@@ -30,8 +30,6 @@ export const send = (signal, value) => {
   return signal(value === undefined ? value : () => value);
 };
 
-let Component = Symbol('Component');
-
 export function createRoot(fn, owner = Owner) {
   let listener = Listener;
   let outsideOwner = owner !== null;
@@ -69,7 +67,7 @@ export function* createComponentRoot(comp, owner = Owner) {
       };
   let dispose = unowned ? null : createDisposer(root);
 
-  let iter, step;
+  let iter, step, returnValue;
 
   try {
     Owner = root;
@@ -79,13 +77,13 @@ export function* createComponentRoot(comp, owner = Owner) {
     for (;;) {
       Owner = root;
       Listener = null;
-      step = iter.next();
+      step = iter.next(returnValue);
       Listener = listener;
       Owner = owner;
 
       if (step.done) break;
 
-      yield step.value;
+      returnValue = yield step.value;
     }
 
     let disposeComponent = step.value;
@@ -323,29 +321,22 @@ export function catchError(fn, handler) {
   }
 }
 
-// TODO runComponentWithOwner
-
-export const getComponent = () => {
-  return getContext()?.[Component];
-};
-
 export const getContext = () => {
   return Owner?.context;
 };
 
-export function* runComponent(comp) {
-  let prev = Owner;
-
-  let context = Owner ? { ...Owner.context } : {};
-
-  context[Component] = comp;
-
-  let owner = {
+export const buildOwner = (context) => {
+  return {
     owned: null,
     cleanups: null,
-    context,
+    context: Owner ? { ...Owner.context, ...context } : context,
     owner: Owner,
   };
+};
+
+export function* runComponentWithOwner(owner, comp) {
+  let prev = Owner;
+
   Owner = owner;
 
   let iter;
@@ -598,7 +589,7 @@ function createComputation(fn, init, pure = true, state = 0, user = false) {
     cleanups: null,
     value: init,
     owner: Owner,
-    context: Owner ? Owner.context : null,
+    context: Owner ? Owner.context : {},
     pure,
     user,
   };
