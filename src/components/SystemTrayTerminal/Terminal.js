@@ -9,9 +9,8 @@ export function* __Terminal({ activeApp }) {
   yield '</>';
   yield '</>';
 
-  debugger;
-
   on(click, () => {
+    debugger;
     send(activeApp, TerminalApp);
   });
 }

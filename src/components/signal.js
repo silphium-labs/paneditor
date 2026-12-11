@@ -11,7 +11,7 @@ let signalOptions = { equals: equalFn };
 let ERROR = null;
 let STALE = 1;
 let PENDING = 2;
-let UNOWNED = {
+let OUTSIDE_OWNER = {
   owned: null,
   cleanups: null,
   context: null,
@@ -30,18 +30,20 @@ export const send = (signal, value) => {
   return signal(value === undefined ? value : () => value);
 };
 
+let Component = Symbol('Component');
+
 export function createRoot(fn, owner = Owner) {
   let listener = Listener;
-  let unowned = owner !== null;
-  let root = unowned
-    ? UNOWNED
+  let outsideOwner = owner !== null;
+  let root = outsideOwner
+    ? OUTSIDE_OWNER
     : {
         owned: null,
         cleanups: null,
-        context: owner ? owner.context : null,
+        context: owner ? owner.context : {},
         owner,
       };
-  let updateFn = unowned ? () => fn() : () => fn(createDisposer(root));
+  let updateFn = outsideOwner ? () => fn() : () => fn(createDisposer(root));
 
   Owner = root;
   Listener = null;
@@ -54,15 +56,15 @@ export function createRoot(fn, owner = Owner) {
   }
 }
 
-export function* createComponentRoot(gen, owner = Owner) {
+export function* createComponentRoot(comp, owner = Owner) {
   let listener = Listener;
   let unowned = owner !== null;
   let root = unowned
-    ? UNOWNED
+    ? OUTSIDE_OWNER
     : {
         owned: null,
         cleanups: null,
-        context: owner ? owner.context : null,
+        context: owner ? owner.context : {},
         owner,
       };
   let dispose = unowned ? null : createDisposer(root);
@@ -72,7 +74,7 @@ export function* createComponentRoot(gen, owner = Owner) {
   try {
     Owner = root;
     Listener = null;
-    iter = runComponentUpdates(gen, true)[Symbol.iterator]();
+    iter = runComponentUpdates(comp, true)[Symbol.iterator]();
 
     for (;;) {
       Owner = root;
@@ -98,8 +100,8 @@ export function* createComponentRoot(gen, owner = Owner) {
   }
 }
 
-export function* untrackComponent(fn) {
-  if (Listener === null) return yield* fn();
+export function* untrackComponent(comp) {
+  if (Listener === null) return yield* comp();
 
   let Outer = Listener;
 
@@ -109,7 +111,7 @@ export function* untrackComponent(fn) {
   let step;
   let returnValue;
   try {
-    iter = fn()[Symbol.iterator]();
+    iter = comp()[Symbol.iterator]();
 
     for (;;) {
       Listener = null;
@@ -184,12 +186,6 @@ export function createEffect(fn, value, options) {
   let user = !options || !options.render;
   let c = createComputation(fn, value, false, STALE, user);
   Effects ? Effects.push(c) : runComputation(c);
-}
-
-export function createRenderEffect(fn, value, options) {
-  let c = createComputation(fn, value, false, STALE);
-
-  runComputation(c);
 }
 
 export function createReaction(onInvalidate, options) {
@@ -329,6 +325,56 @@ export function catchError(fn, handler) {
 
 // TODO runComponentWithOwner
 
+export const getComponent = () => {
+  return getContext()?.[Component];
+};
+
+export const getContext = () => {
+  return Owner?.context;
+};
+
+export function* runComponent(comp) {
+  let prev = Owner;
+
+  let context = Owner ? { ...Owner.context } : {};
+
+  context[Component] = comp;
+
+  let owner = {
+    owned: null,
+    cleanups: null,
+    context,
+    owner: Owner,
+  };
+  Owner = owner;
+
+  let iter;
+  let step;
+  let returnValue;
+  try {
+    iter = comp()[Symbol.iterator]();
+
+    for (;;) {
+      Owner = owner;
+
+      step = iter.next(returnValue);
+
+      Owner = prev;
+
+      if (step.done) break;
+
+      returnValue = yield step.value;
+    }
+
+    return step.value;
+  } catch (err) {
+    handleError(err);
+  } finally {
+    iter?.return();
+    Owner = prev;
+  }
+}
+
 export function runWithOwner(o, fn) {
   let prev = Owner;
   let prevListener = Listener;
@@ -367,16 +413,6 @@ export function useContext(context) {
   return Owner && Owner.context && (value = Owner.context[context.id]) !== undefined
     ? value
     : context.defaultValue;
-}
-
-export function children(fn) {
-  let children = createMemo(fn);
-  let memo = createMemo(() => resolveChildren(children()));
-  memo.toArray = () => {
-    let c = memo();
-    return Array.isArray(c) ? c : c != null ? [c] : [];
-  };
-  return memo;
 }
 
 // Internal
@@ -467,14 +503,15 @@ function* runComponentComputation(node) {
   try {
     let iter = node.fn(value)[Symbol.iterator]();
     let step;
+    let returnValue = undefined;
 
     for (;;) {
-      step = iter.next();
+      step = iter.next(returnValue);
       if (step.done) break;
 
       Listener = listener;
       Owner = owner;
-      yield step.value;
+      returnValue = yield step.value;
       Listener = Owner = node;
     }
 
@@ -566,7 +603,7 @@ function createComputation(fn, init, pure = true, state = 0, user = false) {
     user,
   };
 
-  if (Owner !== null && Owner !== UNOWNED) {
+  if (Owner !== null && Owner !== OUTSIDE_OWNER) {
     if (!Owner.owned) Owner.owned = [c];
     else Owner.owned.push(c);
   }
@@ -745,40 +782,6 @@ function handleError(err, owner = Owner) {
       state: STALE,
     });
   else runErrors(error, fns, owner);
-}
-
-function resolveChildren(children) {
-  if (typeof children === 'function' && !children.length) return resolveChildren(children());
-  if (Array.isArray(children)) {
-    let results = [];
-    for (let i = 0; i < children.length; i++) {
-      let result = resolveChildren(children[i]);
-      if (Array.isArray(result)) {
-        if (result.length < 32768) results.push.apply(results, result);
-        else for (let j = 0; j < result.length; j++) results.push(result[j]);
-      } else {
-        results.push(result);
-      }
-    }
-    return results;
-  }
-  return children;
-}
-
-function createProvider(id, options) {
-  return function provider(props) {
-    let res;
-    createRenderEffect(
-      () =>
-        (res = untrack(() => {
-          Owner.context = { ...Owner.context, [id]: props.value };
-          return children(() => props.children);
-        })),
-      undefined,
-      options,
-    );
-    return res;
-  };
 }
 
 export function onError(fn) {
