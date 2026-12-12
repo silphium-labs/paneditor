@@ -10,7 +10,6 @@ export function* __Terminal({ activeApp }) {
   yield '</>';
 
   on(click, () => {
-    debugger;
     send(activeApp, TerminalApp);
   });
 }

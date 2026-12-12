@@ -52,6 +52,8 @@ body.innerText = '';
 let porcelain = { porcelain: true };
 
 let Component = Symbol('Component');
+let HtmlNode = Symbol('HtmlNode');
+let HtmlStartIndex = Symbol('HtmlStartIndex');
 
 let propertyIsFull = (property) => {
   if (isString(property)) return true;
@@ -216,7 +218,7 @@ export function buildEventFacade(e) {
 
           for (let item of arrayValues(items)) {
             let entry = item.webkitGetAsEntry();
-            debugger;
+
             yield printReference(buildReference(null, entry.name));
             if (entry.isDirectory()) {
               yield '<Directory>';
@@ -307,8 +309,8 @@ export const render = (component) => {
   return __render(component, body);
 };
 
-function __render(component, htmlRoot) {
-  let iter = ___render(component, htmlRoot)[Symbol.iterator]();
+function __render(component, htmlRoot, startIndex) {
+  let iter = ___render(component, htmlRoot, startIndex)[Symbol.iterator]();
   let step;
   do {
     step = iter.next();
@@ -317,12 +319,18 @@ function __render(component, htmlRoot) {
   return step.value;
 }
 
-function ___render(component, htmlRoot) {
+function ___render(component, htmlRoot, rootStartIndex) {
   let returnSignal = signal();
 
+  let rootOwner = buildOwner({
+    [Component]: component,
+    [HtmlNode]: htmlRoot,
+    [HtmlStartIndex]: rootStartIndex,
+  });
+
   return createComponentRoot(() => {
-    return runComponentWithOwner(buildOwner({ [Component]: component }), () =>
-      createComponentEffect(() => {
+    return runComponentWithOwner(rootOwner, () => {
+      return createComponentEffect(() => {
         let callStack = [];
         let componentStack = [];
         let holdingHTMLNode = null;
@@ -330,13 +338,13 @@ function ___render(component, htmlRoot) {
         let shiftStack = [];
         let resultPath = [];
         let componentPath = [];
-        let htmlNode = htmlRoot;
+        let context = getContext();
+        let htmlNode = context[HtmlNode];
         let startIndexes = [];
-        let startIndex = 0;
+        let startIndex = context[HtmlStartIndex];
         let returnValue = undefined;
-        let iter = (getContext()[Component] || component)();
+        let iter = context[Component]();
         let step = undefined;
-        debugger;
 
         outerloop: do {
           do {
@@ -453,6 +461,7 @@ function ___render(component, htmlRoot) {
                     }
 
                     returnValue = Object.create(null);
+
                     for (let { 0: name, 1: localName } of recordEntries(events)) {
                       let signal_ = signal();
                       newNode.addEventListener(name, (e) => {
@@ -467,7 +476,7 @@ function ___render(component, htmlRoot) {
                       startIndexes.push(startIndex);
                       startIndex = 0;
 
-                      htmlNode = name ? newNode : htmlNode;
+                      htmlNode = newNode;
                     } else {
                       startIndex++;
                     }
@@ -545,11 +554,12 @@ function ___render(component, htmlRoot) {
                       step = undefined;
 
                       let comp = () => fn(finishedNode, htmlNode.children[startIndex]?.agAST);
+                      let htmlNode_ = htmlNode;
+                      let startIndex_ = startIndex;
 
                       iter = untrackComponent(() => {
                         return createComponentRoot(() => {
                           let inital = true;
-                          let owner_ = buildOwner({ [Component]: comp });
 
                           return createComponentEffect(() => {
                             if (inital) {
@@ -557,9 +567,7 @@ function ___render(component, htmlRoot) {
 
                               return comp();
                             } else {
-                              return runWithOwner(owner_, () => {
-                                __render(comp, htmlNode);
-                              });
+                              __render(comp, htmlNode_, startIndex_);
                             }
                           });
                         });
@@ -674,7 +682,7 @@ function ___render(component, htmlRoot) {
         } while (true);
 
         return wrap(step.value);
-      }),
-    );
+      });
+    });
   });
 }
