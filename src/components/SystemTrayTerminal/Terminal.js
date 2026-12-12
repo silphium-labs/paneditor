@@ -2,12 +2,15 @@ import TerminalApp from '../../_apps/TerminalApp/TerminalApp.js';
 
 import './Terminal.css';
 import { on, send } from '../signal.js';
+import { jsx } from '../../helpers.js';
 
 export function* __Terminal({ activeApp }) {
-  let { click } = yield '<span { class: "terminal" } @{click}>';
-  yield '<span { class: "icon" }>';
-  yield '</>';
-  yield '</>';
+  let { click } = yield* jsx(
+    '<span { class: "terminal" } @{click}>',
+    '<span { class: "icon" }>',
+    '</>',
+    '</>',
+  );
 
   on(click, () => {
     send(activeApp, TerminalApp);
