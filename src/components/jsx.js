@@ -399,14 +399,31 @@ function ___render(component, htmlRoot, rootStartIndex) {
                     resultPath = [];
                     componentPath = [];
                     startIndexes = [];
-                    startIndex = 0;
+                    // startIndex = existingStartIndex || htmlNode.children.length;
+                    startIndex = htmlNode.children.length;
                     returnValue = undefined;
                     iter = undefined;
                     step = undefined;
 
-                    let component_ = () => fn(node);
+                    let comp = () => fn(node);
+                    let htmlNode_ = htmlNode;
+                    let startIndex_ = startIndex;
 
-                    iter = runComponentWithOwner(owner, component_);
+                    iter = untrackComponent(() => {
+                      return createComponentRoot(() => {
+                        let inital = true;
+
+                        return createComponentEffect(() => {
+                          if (inital) {
+                            inital = false;
+
+                            return comp();
+                          } else {
+                            __render(comp, htmlNode_, startIndex_);
+                          }
+                        });
+                      });
+                    })[Symbol.iterator]();
 
                     continue outerloop;
                   }
