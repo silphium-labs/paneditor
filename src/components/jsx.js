@@ -354,7 +354,6 @@ function ___render(component, htmlRoot, rootStartIndex) {
               let tag = parseTag(tag_);
 
               console.log(isFunction(tag_) ? '[Function fn]' : String(tag_));
-              let startLength = resultPath.length;
 
               returnValue = undefined;
 
@@ -656,8 +655,6 @@ function ___render(component, htmlRoot, rootStartIndex) {
                   break;
                 }
               }
-
-              console.log(startLength, resultPath.length);
             }
 
             let finishedNode = htmlNode.lastChild.agAST;
