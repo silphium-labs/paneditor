@@ -336,15 +336,16 @@ function ___render(component, htmlRoot, rootStartIndex) {
         let holdingHTMLNode = null;
         let holding = null;
         let shiftStack = [];
-        let resultPath = [];
         let componentPath = [];
         let context = getContext();
         let htmlNode = context[HtmlNode];
+        let resultPath = [];
         let startIndexes = [];
         let startIndex = context[HtmlStartIndex];
         let returnValue = undefined;
         let iter = context[Component]();
         let step = undefined;
+        let lastNode = undefined;
 
         outerloop: do {
           do {
@@ -353,6 +354,7 @@ function ___render(component, htmlRoot, rootStartIndex) {
               let tag = parseTag(tag_);
 
               console.log(isFunction(tag_) ? '[Function fn]' : String(tag_));
+              let startLength = resultPath.length;
 
               returnValue = undefined;
 
@@ -502,15 +504,13 @@ function ___render(component, htmlRoot, rootStartIndex) {
                 }
 
                 case CloseTag: {
-                  if (
-                    resultPath.length === 1 &&
-                    nodeIsComplete(arrayLast(resultPath)) &&
-                    shiftStack.length
-                  ) {
-                    let node = arrayLast(resultPath);
+                  let lastNode_ = lastNode;
+                  lastNode = arrayLast(resultPath);
+
+                  if (!resultPath.length && shiftStack.length) {
                     resultPath = shiftStack.pop();
 
-                    advanceMutablePath(resultPath, node);
+                    advanceMutablePath(resultPath, lastNode_);
                   } else if (componentPath.length) {
                     let depth = componentPath.length - 1;
 
@@ -639,6 +639,8 @@ function ___render(component, htmlRoot, rootStartIndex) {
                   break;
                 }
               }
+
+              console.log(startLength, resultPath.length);
             }
 
             let finishedNode = htmlNode.lastChild.agAST;
