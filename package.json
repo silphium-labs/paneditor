@@ -12,6 +12,8 @@
     "@bablr/agast-vm-helpers": "0.11.4",
     "@bablr/helpers": "0.26.5",
     "@bablr/io-vm-web": "0.5.0",
+    "@bablr/language-en-cstml": "0.13.1",
+    "@bablr/language-en-json": "0.14.1",
     "@bablr/stream-helpers": "1.0.0",
     "@bablr/stream-iterator": "3.0.0",
     "@iter-tools/imm-stack": "1.1.0",

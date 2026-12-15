@@ -30,15 +30,13 @@ import {
   TreeNode,
 } from 'agast';
 import {
-  runComponentWithOwner,
   createComponentRoot,
   createComponentEffect,
   send,
   signal,
-  buildOwner,
-  runWithOwner,
   getContext,
   untrackComponent,
+  runComponentWithContext,
 } from './signal.js';
 import classNames from 'classnames';
 import { streamFromTree } from 'bablr/enhanceable';
@@ -80,7 +78,7 @@ let getCloseTag = (node) => {
 
 let freezeNode = buildNode;
 
-export function* native(dom) {
+export function* Native(dom) {
   let open = parseOpen(dom[0]);
   let { type, name, literalValue, attributes, events, isSelfClosing } = open;
 
@@ -99,6 +97,25 @@ export function* native(dom) {
 
   yield '</>';
 }
+
+export const Context = () => {
+  debugger;
+  return function* (context) {
+    yield '<(Context)>';
+    yield function* () {
+      yield* runComponentWithContext(context, comp);
+    };
+    // yield () => runComponentWithOwner(buildOwner(context), comp);
+
+    for (let child of traverseChildrenInner(dom)) {
+      if (!isFunction(child)) {
+        yield child;
+      }
+    }
+
+    yield '</>';
+  };
+};
 
 function* wrap(value) {
   return value;
@@ -322,14 +339,14 @@ function __render(component, htmlRoot, startIndex) {
 function ___render(component, htmlRoot, rootStartIndex) {
   let returnSignal = signal();
 
-  let rootOwner = buildOwner({
+  let rootContext = {
     [Component]: component,
     [HtmlNode]: htmlRoot,
     [HtmlStartIndex]: rootStartIndex,
-  });
+  };
 
   return createComponentRoot(() => {
-    return runComponentWithOwner(rootOwner, () => {
+    return runComponentWithContext(rootContext, () => {
       return createComponentEffect(() => {
         let callStack = [];
         let componentStack = [];
@@ -569,7 +586,19 @@ function ___render(component, htmlRoot, rootStartIndex) {
                       iter = undefined;
                       step = undefined;
 
+                      let context = getContext();
+
                       let comp = () => fn(finishedNode, htmlNode.children[startIndex]?.agAST);
+                      let compWithCtx = () =>
+                        runComponentWithContext(
+                          {
+                            ...context,
+                            [Component]: comp,
+                            [HtmlNode]: htmlNode,
+                            [HtmlStartIndex]: 0,
+                          },
+                          comp,
+                        );
                       let htmlNode_ = htmlNode;
                       let startIndex_ = startIndex;
 
@@ -581,9 +610,9 @@ function ___render(component, htmlRoot, rootStartIndex) {
                             if (inital) {
                               inital = false;
 
-                              return comp();
+                              return compWithCtx();
                             } else {
-                              __render(comp, htmlNode_, startIndex_);
+                              __render(compWithCtx, htmlNode_, startIndex_);
                             }
                           });
                         });

@@ -4,6 +4,7 @@ import AppFrame from '../AppFrame/AppFrame.js';
 import './System.css';
 import { freezeRecord } from '@bablr/agast-helpers/object';
 import { treeFromString } from '@bablr/agast-helpers/tree';
+import { Context } from '../jsx.js';
 
 let defaultFs = treeFromString(`
   <Directory>
@@ -15,19 +16,24 @@ let defaultFs = treeFromString(`
   </>`);
 
 // prettier-ignore
-let System = ({ keydown, keyup }) => function* () {
-  let activeApp = signal();
+let System = ({ keydown, keyup }) => {
   let cwd = signal(freezeRecord([]));
   let fs = signal(defaultFs);
+  let activeApp = signal();
 
-  yield '<div {class: "system"}>';
-  yield   '<(SystemTray)>';
-  yield   SystemTray({ activeApp, keydown, keyup });
-  yield   '</>';
-  yield   '<(AppFrame)>';
-  yield   AppFrame({ activeApp, keydown, keyup, cwd, fs });
-  yield   '</>';
-  yield '</>';
+  return function* () {
+    yield '<(Context)>';
+    yield   Context({ cwd, fs, activeApp });
+    yield   '<div {class: "system"}>';
+    yield     '<(SystemTray)>';
+    yield     SystemTray({ keydown, keyup });
+    yield     '</>';
+    yield     '<(AppFrame)>';
+    yield     AppFrame({ keydown, keyup });
+    yield     '</>';
+    yield   '</>';
+    yield '</>';
+  }
 }
 
 export default System;

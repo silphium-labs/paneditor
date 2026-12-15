@@ -1,9 +1,8 @@
 import './TerminalApp.css';
-import { batch, on, send, signal } from '../../components/signal.js';
+import { batch, getContext, on, send, signal } from '../../components/signal.js';
 import { freezeRecord } from '@bablr/agast-helpers/object';
 import * as BList from '@bablr/agast-helpers/b-list';
 import Evaluation from './Evaluation.js';
-import { buildNode } from 'agast';
 
 let applyEvent = (str, evt) => {
   let result = str || '';
@@ -88,15 +87,18 @@ export function* __TerminalApp({ fs, cwd, command, evaluations, existingTree, ke
   });
 }
 
-let TerminalApp = ({ fs, cwd, keydown }) => {
+let TerminalApp = ({ keydown }) => {
   let command = signal('');
   // let command = signal(
   //   buildNode(['<_Expression>', buildNode(['_:', '', '', '', buildNode(['<//>'])])]),
   // );
   let evaluations = signal(BList.fromValues([]));
 
-  return (_node, existingTree) =>
-    __TerminalApp({ fs, cwd, keydown, command, evaluations, existingTree });
+  return (_node, existingTree) => {
+    let { fs, cwd } = getContext();
+
+    return __TerminalApp({ fs, cwd, keydown, command, evaluations, existingTree });
+  };
 };
 
 export default freezeRecord({ name: 'terminal', component: TerminalApp });

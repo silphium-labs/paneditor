@@ -8,6 +8,7 @@ import false_ from './builtins/false.js';
 import tree from './builtins/tree.js';
 
 import json from '@bablr/language-en-json';
+import cstml from '@bablr/language-en-cstml';
 
 import classnames from 'classnames';
 import { buildOpen, OpenTag, parseTag, printTag, printOpen, printString } from 'agast';
@@ -53,6 +54,7 @@ let builtins = Object.assign(Object.create(null), {
   parse: parse_,
   parseAs,
   json,
+  cstml,
   rm,
   rmdir,
   false: false_,

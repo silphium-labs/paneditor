@@ -1,7 +1,7 @@
 import TerminalApp from '../../_apps/TerminalApp/TerminalApp.js';
 
 import './Terminal.css';
-import { on, send } from '../signal.js';
+import { getContext, on, send } from '../signal.js';
 import { jsx } from '../../helpers.js';
 
 export function* __Terminal({ activeApp }) {
@@ -17,9 +17,10 @@ export function* __Terminal({ activeApp }) {
   });
 }
 
-let Terminal =
-  ({ activeApp }) =>
-  () =>
-    __Terminal({ activeApp });
+let Terminal = () => () => {
+  let { activeApp } = getContext();
+
+  return __Terminal({ activeApp });
+};
 
 export default Terminal;

@@ -334,6 +334,10 @@ export const buildOwner = (context) => {
   };
 };
 
+export const runComponentWithContext = (context, comp) => {
+  return runComponentWithOwner(buildOwner(context), comp);
+};
+
 export function* runComponentWithOwner(owner, comp) {
   let prev = Owner;
 
