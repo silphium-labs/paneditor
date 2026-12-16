@@ -1,14 +1,11 @@
 import { freezeRecord } from '@bablr/agast-helpers/object';
-import { StreamIterable } from '@bablr/stream-iterator';
 
-function* __false(args) {
-  let { 0: reason } = args;
-
+export function* __false({ reason }) {
   return freezeRecord({ success: false, data: reason ? freezeRecord({ reason }) : undefined });
 }
 
-let false_ = (args) => {
-  return new StreamIterable(__false(args));
+export default ({ reason }) => {
+  return () => {
+    return __false({ reason });
+  };
 };
-
-export default false_;

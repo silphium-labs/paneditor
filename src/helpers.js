@@ -8,9 +8,6 @@ export const __buildCall = (verb, ...args) => {
   return freezeRecord({ verb, arguments: freezeRecord(args) });
 };
 
-export const getFs = () => __buildCall('getFs');
-export const getCwd = () => __buildCall('getCwd');
-
 export function* jsx() {
   let signals = Object.create(null);
 

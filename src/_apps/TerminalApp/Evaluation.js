@@ -14,17 +14,16 @@ import classnames from 'classnames';
 import { buildOpen, OpenTag, parseTag, printTag, printOpen, printString } from 'agast';
 import Command from './Command.js';
 import Output from './Output.js';
-import { send, signal } from '../../components/signal.js';
+import { getContext, send, signal, untrackComponent } from '../../components/signal.js';
 import { arrayValues, freezeRecord, isDeepRecord, isString } from '@bablr/agast-helpers/object';
 import { buildFlags, getRoot } from '@bablr/agast-helpers/path';
 import { m } from '@bablr/helpers/grammar';
-import { getCwd } from '../../helpers.js';
 import { evaluateReturn } from '@bablr/stream-helpers';
 import Code from '../../components/Code/Code.js';
 
 let builtins = Object.assign(Object.create(null), {
   *cd(target) {
-    let cwd = yield getCwd();
+    let { cwd } = getContext();
     let nwd = [...arrayValues(cwd())];
 
     if (target === '..') {
@@ -131,48 +130,34 @@ let Evaluation = ({ command, run }) => {
             let value = evaluateReturn(iter);
 
             if (parseTag(getRoot(tree)[0]).value.name === Symbol.for('CallExpression')) {
-              iter = value;
+              iter = untrackComponent(() => value({ ctx: getContext() }));
 
               while (!(step = iter.next(stepReturnValue)).done) {
                 stepReturnValue = undefined;
                 let { value } = step;
-                if (isString(value)) {
-                  let tag = parseTag(value);
 
-                  if (tag.type === OpenTag) {
-                    let { type, name, literalValue, events, isSelfClosing } = tag.value;
+                let tag = parseTag(value);
 
-                    if (printTag(tag) === '<^>') {
-                      yield value;
-                    } else {
-                      let newTag = buildOpen(
-                        buildFlags(tag.value),
-                        type,
-                        'node',
-                        literalValue,
-                        freezeRecord({ name }),
-                        events,
-                        isSelfClosing,
-                      );
+                if (tag.type === OpenTag) {
+                  let { type, name, literalValue, events, isSelfClosing } = tag.value;
 
-                      yield printOpen(newTag);
-                    }
-                  } else {
+                  if (printTag(tag) === '<^>') {
                     yield value;
+                  } else {
+                    let newTag = buildOpen(
+                      buildFlags(tag.value),
+                      type,
+                      'node',
+                      literalValue,
+                      freezeRecord({ name }),
+                      events,
+                      isSelfClosing,
+                    );
+
+                    yield printOpen(newTag);
                   }
                 } else {
-                  let { verb } = value;
-
-                  switch (verb) {
-                    case 'getFs':
-                      stepReturnValue = fs;
-                      break;
-                    case 'getCwd':
-                      stepReturnValue = cwd;
-                      break;
-                    default:
-                      throw new Error();
-                  }
+                  yield value;
                 }
               }
 
