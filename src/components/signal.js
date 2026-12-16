@@ -394,22 +394,6 @@ export function registerGraph(value) {
   }
 }
 
-// Context API
-
-export function createContext(defaultValue, options) {
-  let id = Symbol('context');
-
-  return { id, Provider: createProvider(id, options), defaultValue };
-}
-
-export function useContext(context) {
-  let value;
-
-  return Owner && Owner.context && (value = Owner.context[context.id]) !== undefined
-    ? value
-    : context.defaultValue;
-}
-
 // Internal
 
 export function readSignal() {
