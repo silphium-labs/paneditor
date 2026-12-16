@@ -372,14 +372,38 @@ function ___render(rootContext) {
                   returnValue,
                 });
 
+                componentStack = [];
+                holdingHTMLNode = null;
+                holding = null;
+                shiftStack = [];
+                resultPath = [];
+                componentPath = [];
+                startIndexes = [];
                 // startIndex = existingStartIndex || htmlNode.children.length;
+                startIndex = htmlNode.children.length;
                 returnValue = undefined;
                 iter = undefined;
                 step = undefined;
 
-                iter = runComponentWithContext({ ...context, ...context_ }, scope)[
-                  Symbol.iterator
-                ]();
+                let newContext = { ...context, ...context_ };
+
+                context = newContext;
+
+                iter = untrackComponent(() => {
+                  return createComponentRoot(() => {
+                    let inital = true;
+
+                    return createComponentEffect(() => {
+                      if (inital) {
+                        inital = false;
+
+                        return runComponentWithContext(newContext, scope);
+                      } else {
+                        __render(newContext);
+                      }
+                    });
+                  });
+                })[Symbol.iterator]();
 
                 context = context_;
 

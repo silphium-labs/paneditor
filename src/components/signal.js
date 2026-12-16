@@ -272,11 +272,11 @@ export function untrack(fn) {
 
 export function on(deps, fn, options) {
   let isArray = Array.isArray(deps);
-  let prevInput;
+  let outerInput;
   let defer = options && options.defer;
 
   let first = true;
-  return createEffect((prevValue) => {
+  return createEffect((outerValue) => {
     let input;
     if (isArray) {
       input = Array(deps.length);
@@ -285,13 +285,13 @@ export function on(deps, fn, options) {
     if (defer) {
       defer = false;
       first = false;
-      return prevValue;
+      return outerValue;
     }
     let result;
     if (!first) {
-      untrack(() => fn(input, prevInput, prevValue));
+      untrack(() => fn(input, outerInput, outerValue));
     }
-    prevInput = input;
+    outerInput = input;
     first = false;
     return result;
   });
@@ -334,12 +334,41 @@ export const buildOwner = (context) => {
   };
 };
 
-export const runComponentWithContext = (context, comp) => {
-  return runComponentWithOwner(buildOwner(context), comp);
-};
+export function* runComponentWithContext(context, comp) {
+  let outer = Owner.context;
+  let inner = { ...outer, ...context };
+
+  Owner.context = inner;
+
+  let iter;
+  let step;
+  let returnValue;
+  try {
+    iter = comp()[Symbol.iterator]();
+
+    for (;;) {
+      Owner.context = inner;
+
+      step = iter.next(returnValue);
+
+      Owner.context = outer;
+
+      if (step.done) break;
+
+      returnValue = yield step.value;
+    }
+
+    return step.value;
+  } catch (err) {
+    handleError(err);
+  } finally {
+    iter?.return();
+    Owner.context = outer;
+  }
+}
 
 export function* runComponentWithOwner(owner, comp) {
-  let prev = Owner;
+  let outer = Owner;
 
   Owner = owner;
 
@@ -354,7 +383,7 @@ export function* runComponentWithOwner(owner, comp) {
 
       step = iter.next(returnValue);
 
-      Owner = prev;
+      Owner = outer;
 
       if (step.done) break;
 
@@ -366,13 +395,13 @@ export function* runComponentWithOwner(owner, comp) {
     handleError(err);
   } finally {
     iter?.return();
-    Owner = prev;
+    Owner = outer;
   }
 }
 
 export function runWithOwner(o, fn) {
-  let prev = Owner;
-  let prevListener = Listener;
+  let outer = Owner;
+  let outerListener = Listener;
   Owner = o;
   Listener = null;
 
@@ -381,8 +410,8 @@ export function runWithOwner(o, fn) {
   } catch (err) {
     handleError(err);
   } finally {
-    Owner = prev;
-    Listener = prevListener;
+    Owner = outer;
+    Listener = outerListener;
   }
 }
 

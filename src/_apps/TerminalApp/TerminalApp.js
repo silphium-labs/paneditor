@@ -1,5 +1,5 @@
 import './TerminalApp.css';
-import { batch, getContext, on, send, signal } from '../../components/signal.js';
+import { batch, on, send, signal } from '../../components/signal.js';
 import { freezeRecord } from '@bablr/agast-helpers/object';
 import * as BList from '@bablr/agast-helpers/b-list';
 import Evaluation from './Evaluation.js';
@@ -18,7 +18,7 @@ let applyEvent = (str, evt) => {
   return result;
 };
 
-export function* __TerminalApp({ fs, cwd, command, evaluations, existingTree, keydown }) {
+export function* __TerminalApp({ fs, cwd, command, evaluations, prevNode, keydown }) {
   // prettier-ignore
   {
     yield '<div { class: "terminal-app" }>';
