@@ -61,10 +61,10 @@ let builtins = Object.assign(Object.create(null), {
   tree,
 });
 
-export function* __Evaluation({ command, output, returnValue, previousTree }) {
-  // if (previousTree) {
+export function* __Evaluation({ command, output, returnValue, prevNode }) {
+  // if (prevNode) {
   //   debugger;
-  //   yield previousTree;
+  //   yield prevNode;
   // }
 
   yield '<div { class: "evaluation" }>';
@@ -112,12 +112,14 @@ export function* __Evaluation({ command, output, returnValue, previousTree }) {
   yield '</>';
 }
 
-let Evaluation = ({ command, run, fs, cwd }) => {
+let Evaluation = ({ command, run }) => {
   let returnValue = signal();
   let output = () => null;
 
-  return (node, previousTree) => {
-    if (run && !previousTree) {
+  return ({ ctx, callNode, prevNode }) => {
+    let { fs, cwd } = ctx;
+
+    if (run && !prevNode) {
       output = () =>
         (function* __output() {
           try {
@@ -199,7 +201,7 @@ let Evaluation = ({ command, run, fs, cwd }) => {
         })();
     }
 
-    return __Evaluation({ command, output, returnValue, fs, cwd, previousTree });
+    return __Evaluation({ command, output, returnValue, fs, cwd, prevNode });
   };
 };
 

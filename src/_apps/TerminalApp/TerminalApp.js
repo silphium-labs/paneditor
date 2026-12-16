@@ -18,21 +18,19 @@ let applyEvent = (str, evt) => {
   return result;
 };
 
-export function* __TerminalApp({ fs, cwd, command, evaluations, prevNode, keydown }) {
+export function* __TerminalApp({ command, evaluations, prevNode, keydown }) {
   // prettier-ignore
   {
     yield '<div { class: "terminal-app" }>';
-    if (BList.getSize(evaluations())) {
-      // use solid component developed for tree view?
-      // it could incrementally redraw a btree
-      for (let { command } of BList.traverse(evaluations())) {
-        yield    '<(Evaluation)>'; yield Evaluation({ command, run: true, fs, cwd }); yield '</>';
+      if (BList.getSize(evaluations())) {
+        // use solid component developed for tree view?
+        // it could incrementally redraw a btree
+        for (let { command } of BList.traverse(evaluations())) {
+          yield* ['<(Evaluation)>', Evaluation({ command, run: true }), '</>'];
+        }
       }
-    }
 
-    yield '<(Evaluation)>';
-    yield Evaluation({ command, run: false, fs, cwd });
-    yield '</>';
+      yield* ['<(Evaluation)>', Evaluation({ command, run: false }), '</>'];
     yield '</>';
   }
 
@@ -46,12 +44,6 @@ export function* __TerminalApp({ fs, cwd, command, evaluations, prevNode, keydow
           newEvaluations = BList.replaceAt(
             -1,
             freezeRecord({
-              fs: () => {
-                throw new Error();
-              },
-              cwd: () => {
-                throw new Error();
-              },
               command: () => command_,
               result: null,
             }),
@@ -61,8 +53,6 @@ export function* __TerminalApp({ fs, cwd, command, evaluations, prevNode, keydow
 
         newEvaluations = BList.push(
           freezeRecord({
-            fs,
-            cwd,
             command: () => command_,
             result: null,
           }),
@@ -94,10 +84,8 @@ let TerminalApp = ({ keydown }) => {
   // );
   let evaluations = signal(BList.fromValues([]));
 
-  return ({ ctx, prevNode }) => {
-    let { fs, cwd } = ctx;
-
-    return __TerminalApp({ fs, cwd, keydown, command, evaluations, prevNode });
+  return ({ prevNode }) => {
+    return __TerminalApp({ keydown, command, evaluations, prevNode });
   };
 };
 
