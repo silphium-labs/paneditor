@@ -1,7 +1,6 @@
 import { freezeRecord, isFunction } from '@bablr/agast-helpers/object';
-import { buildFlags } from '@bablr/agast-helpers/path';
 import { writeJSExpressionDeep } from '@bablr/helpers/builders';
-import { buildOpen, defaultFlags, OpenTag, parseTag, printOpen, ReferenceTag } from 'agast';
+import { buildOpen, OpenTag, parseFlags, parseTag, printOpen, ReferenceTag } from 'agast';
 import classNames from 'classnames';
 
 function* Code({ data }) {
@@ -26,7 +25,7 @@ function* Code({ data }) {
 
         yield printOpen(
           buildOpen(
-            defaultFlags,
+            parseFlags(literalValue ? '*' : ''),
             null,
             'node',
             literalValue,

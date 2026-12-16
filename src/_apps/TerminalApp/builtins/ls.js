@@ -4,9 +4,7 @@ import { freezeRecord } from '@bablr/agast-helpers/object';
 import { parseTag, printString } from 'agast';
 
 let ls = ({ dir, flags = freezeRecord({ all: false }) }) =>
-  function* ls({ ctx }) {
-    let { fs, cwd } = ctx;
-
+  function* ls({ ctx: { fs, cwd } }) {
     let resolvedDir = dir ? [].concat(cwd(), [dir]) : cwd();
 
     let target = resolvedDir.length ? get(resolvedDir, fs()) : fs();

@@ -4,7 +4,7 @@ import parse_ from './builtins/parse.js';
 import parseAs from './builtins/parse-as.js';
 import rm from './builtins/rm.js';
 import rmdir from './builtins/rmdir.js';
-import false_ from './builtins/false.js';
+import fail from './builtins/fail.js';
 import tree from './builtins/tree.js';
 
 import json from '@bablr/language-en-json';
@@ -56,7 +56,7 @@ let builtins = Object.assign(Object.create(null), {
   cstml,
   rm,
   rmdir,
-  false: false_,
+  fail,
   tree,
 });
 
