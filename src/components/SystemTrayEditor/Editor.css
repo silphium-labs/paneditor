@@ -1,0 +1,16 @@
+.editor-tray .icon {
+  background-color: #b5b5b5;
+  display: block;
+  height: 80%;
+  margin-top: 10%;
+  width: 16px;
+
+  corner-shape: bevel;
+  border-top-right-radius: 4px;
+
+  transition: 0.2s;
+}
+
+.editor-tray:hover .icon {
+  background-color: #dedede;
+}

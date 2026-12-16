@@ -4,6 +4,7 @@ import {
   arrayValues,
   freezeRecord,
   isFunction,
+  isPlainObject,
   isString,
   recordEntries,
 } from '@bablr/agast-helpers/object';
@@ -97,25 +98,6 @@ export function* Native(dom) {
 
   yield '</>';
 }
-
-export const Context = () => {
-  debugger;
-  return function* (context) {
-    yield '<(Context)>';
-    yield function* () {
-      yield* runComponentWithContext(context, comp);
-    };
-    // yield () => runComponentWithOwner(buildOwner(context), comp);
-
-    for (let child of traverseChildrenInner(dom)) {
-      if (!isFunction(child)) {
-        yield child;
-      }
-    }
-
-    yield '</>';
-  };
-};
 
 function* wrap(value) {
   return value;
@@ -368,6 +350,42 @@ function ___render(component, htmlRoot, rootStartIndex) {
           do {
             while (!(step = iter.next(returnValue)).done) {
               let tag_ = step.value;
+
+              if (isPlainObject(tag_)) {
+                let { context: context_, scope } = tag_;
+
+                componentStack.push({ iter, resultPath, componentPath });
+
+                callStack.push({
+                  context,
+                  iter,
+                  componentStack,
+                  holdingHTMLNode,
+                  holding,
+                  shiftStack,
+                  resultPath,
+                  componentPath,
+                  htmlNode,
+                  startIndexes,
+                  startIndex,
+                  step,
+                  returnValue,
+                });
+
+                // startIndex = existingStartIndex || htmlNode.children.length;
+                returnValue = undefined;
+                iter = undefined;
+                step = undefined;
+
+                iter = runComponentWithContext({ ...context, ...context_ }, scope)[
+                  Symbol.iterator
+                ]();
+
+                context = context_;
+
+                continue outerloop;
+              }
+
               let tag = parseTag(tag_);
 
               console.log(isFunction(tag_) ? '[Function fn]' : String(tag_));
@@ -394,6 +412,7 @@ function ___render(component, htmlRoot, rootStartIndex) {
                     let fn = node[1];
 
                     callStack.push({
+                      context,
                       iter,
                       componentStack,
                       holdingHTMLNode,
@@ -559,6 +578,7 @@ function ___render(component, htmlRoot, rootStartIndex) {
                       let fn = finishedNode[1];
 
                       callStack.push({
+                        context,
                         iter,
                         componentStack,
                         holdingHTMLNode,
@@ -585,8 +605,6 @@ function ___render(component, htmlRoot, rootStartIndex) {
                       returnValue = undefined;
                       iter = undefined;
                       step = undefined;
-
-                      let context = getContext();
 
                       let comp = () => fn(finishedNode, htmlNode.children[startIndex]?.agAST);
                       let compWithCtx = () =>
@@ -711,6 +729,7 @@ function ___render(component, htmlRoot, rootStartIndex) {
           if (!callStack.length) break;
 
           ({
+            context,
             iter,
             componentStack,
             holdingHTMLNode,

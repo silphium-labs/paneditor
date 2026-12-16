@@ -2,6 +2,7 @@ import { printString } from 'agast';
 import './URL.css';
 import PathSegment from './PathSegment.js';
 import { getContext } from '../signal.js';
+import { arrayValues } from '@bablr/stream-helpers';
 
 export function* __URL({ activeApp, cwd }) {
   yield '<span { class: "url" }>';
@@ -14,7 +15,7 @@ export function* __URL({ activeApp, cwd }) {
     yield printString(activeApp().name);
   }
 
-  for (let segment of cwd()) {
+  for (let segment of arrayValues(cwd())) {
     yield* ['<(PathSegment)>', PathSegment(segment), '</>'];
   }
 
