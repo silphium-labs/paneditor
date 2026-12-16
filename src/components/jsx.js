@@ -305,11 +305,17 @@ let advanceMutablePath = (path, tag) => {
 };
 
 export const render = (component) => {
-  return __render(component, body);
+  let rootContext = {
+    [Component]: component,
+    [HtmlNode]: body,
+    [HtmlStartIndex]: 0,
+  };
+
+  return __render(rootContext);
 };
 
-function __render(component, htmlRoot, startIndex) {
-  let iter = ___render(component, htmlRoot, startIndex)[Symbol.iterator]();
+function __render(rootContext) {
+  let iter = ___render(rootContext)[Symbol.iterator]();
   let step;
   do {
     step = iter.next();
@@ -318,14 +324,8 @@ function __render(component, htmlRoot, startIndex) {
   return step.value;
 }
 
-function ___render(component, htmlRoot, rootStartIndex) {
+function ___render(rootContext) {
   let returnSignal = signal();
-
-  let rootContext = {
-    [Component]: component,
-    [HtmlNode]: htmlRoot,
-    [HtmlStartIndex]: rootStartIndex,
-  };
 
   return createComponentRoot(() => {
     return runComponentWithContext(rootContext, () => {
@@ -441,8 +441,7 @@ function ___render(component, htmlRoot, rootStartIndex) {
                     step = undefined;
 
                     let comp = () => fn(node);
-                    let htmlNode_ = htmlNode;
-                    let startIndex_ = startIndex;
+                    let context_ = context;
 
                     iter = untrackComponent(() => {
                       return createComponentRoot(() => {
@@ -454,7 +453,7 @@ function ___render(component, htmlRoot, rootStartIndex) {
 
                             return comp();
                           } else {
-                            __render(comp, htmlNode_, startIndex_);
+                            __render(context_);
                           }
                         });
                       });
@@ -607,18 +606,14 @@ function ___render(component, htmlRoot, rootStartIndex) {
                       step = undefined;
 
                       let comp = () => fn(finishedNode, htmlNode.children[startIndex]?.agAST);
-                      let compWithCtx = () =>
-                        runComponentWithContext(
-                          {
-                            ...context,
-                            [Component]: comp,
-                            [HtmlNode]: htmlNode,
-                            [HtmlStartIndex]: 0,
-                          },
-                          comp,
-                        );
-                      let htmlNode_ = htmlNode;
-                      let startIndex_ = startIndex;
+                      let newContext = {
+                        ...context,
+                        [Component]: comp,
+                        [HtmlNode]: htmlNode,
+                        [HtmlStartIndex]: startIndex,
+                      };
+
+                      context = newContext;
 
                       iter = untrackComponent(() => {
                         return createComponentRoot(() => {
@@ -628,9 +623,9 @@ function ___render(component, htmlRoot, rootStartIndex) {
                             if (inital) {
                               inital = false;
 
-                              return compWithCtx();
+                              return runComponentWithContext(newContext, comp);
                             } else {
-                              __render(compWithCtx, htmlNode_, startIndex_);
+                              __render(newContext);
                             }
                           });
                         });
