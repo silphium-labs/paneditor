@@ -34,21 +34,7 @@ let builtins = Object.assign(Object.create(null), {
     send(cwd, freezeRecord(nwd));
   },
 
-  ls(...args) {
-    let argsIdx = 0;
-
-    let dir;
-    let arg = args[argsIdx];
-    let flagsStr = '';
-    while (arg?.[0] === '-') {
-      flagsStr += arg[1];
-      arg = args[++argsIdx];
-    }
-    dir = arg;
-    let flags = freezeRecord({ all: flagsStr.includes('a') });
-
-    return ls({ dir, flags });
-  },
+  ls,
 
   parse: parse_,
   parseAs,
