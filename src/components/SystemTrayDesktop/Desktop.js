@@ -1,5 +1,5 @@
 import './Desktop.css';
-import { getContext, on, send } from '../signal.js';
+import { on, send } from '../signal.js';
 import { jsx } from '../../helpers.js';
 import DesktopApp from '../../_apps/DesktopApp/DesktopApp.js';
 
@@ -16,10 +16,10 @@ export function* __Desktop({ activeApp }) {
   });
 }
 
-let Desktop = () => () => {
-  let { activeApp } = getContext();
-
-  return __Desktop({ activeApp });
-};
+let Desktop =
+  () =>
+  ({ ctx: { activeApp } }) => {
+    return __Desktop({ activeApp });
+  };
 
 export default Desktop;

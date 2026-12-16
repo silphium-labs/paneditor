@@ -94,10 +94,10 @@ let TerminalApp = ({ keydown }) => {
   // );
   let evaluations = signal(BList.fromValues([]));
 
-  return (_node, existingTree) => {
-    let { fs, cwd } = getContext();
+  return ({ ctx, prevNode }) => {
+    let { fs, cwd } = ctx;
 
-    return __TerminalApp({ fs, cwd, keydown, command, evaluations, existingTree });
+    return __TerminalApp({ fs, cwd, keydown, command, evaluations, prevNode });
   };
 };
 

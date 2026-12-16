@@ -1,9 +1,8 @@
-import { getContext } from '../signal.js';
 import './AppFrame.css';
 
 // prettier-ignore
-let AppFrame = ({ keydown, keyup }) => function* () {
-  let { activeApp } = getContext();
+let AppFrame = ({ keydown, keyup }) => function* ({ ctx }) {
+  let { activeApp } = ctx;
   yield '<div { class: "appFrame" }>';
   yield '<div { class: "jail" }>';
   if (activeApp()) {

@@ -440,7 +440,7 @@ function ___render(rootContext) {
                     iter = undefined;
                     step = undefined;
 
-                    let comp = () => fn(node);
+                    let comp = () => fn({ ctx: context, callNode: node, prevNode: undefined });
                     let context_ = context;
 
                     iter = untrackComponent(() => {
@@ -605,7 +605,10 @@ function ___render(rootContext) {
                       iter = undefined;
                       step = undefined;
 
-                      let comp = () => fn(finishedNode, htmlNode.children[startIndex]?.agAST);
+                      let ctx = context;
+                      let callNode = finishedNode;
+                      let prevNode = htmlNode.children[startIndex]?.agAST;
+                      let comp = () => fn({ ctx, callNode, prevNode });
                       let newContext = {
                         ...context,
                         [Component]: comp,

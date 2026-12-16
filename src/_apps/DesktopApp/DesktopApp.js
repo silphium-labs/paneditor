@@ -23,10 +23,12 @@ export function* __DesktopApp({ fs }) {
   });
 }
 
-let DesktopApp = () => () => {
-  let { fs } = getContext();
+let DesktopApp =
+  () =>
+  ({ ctx }) => {
+    let { fs } = ctx;
 
-  return __DesktopApp({ fs });
-};
+    return __DesktopApp({ fs });
+  };
 
 export default freezeRecord({ name: 'desktop', component: DesktopApp });

@@ -23,10 +23,10 @@ export function* __URL({ activeApp, cwd }) {
   yield '</>';
 }
 
-let URL = () => () => {
-  let { activeApp, cwd } = getContext();
-
-  return __URL({ activeApp, cwd });
-};
+let URL =
+  () =>
+  ({ ctx: { activeApp, cwd } }) => {
+    return __URL({ activeApp, cwd });
+  };
 
 export default URL;
