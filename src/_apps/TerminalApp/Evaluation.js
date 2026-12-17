@@ -15,7 +15,7 @@ import { buildOpen, OpenTag, parseTag, printTag, printOpen, printString } from '
 import Command from './Command.js';
 import Output from './Output.js';
 import { getContext, send, signal, untrackComponent } from '../../components/signal.js';
-import { arrayValues, freezeRecord, isDeepRecord, isString } from '@bablr/agast-helpers/object';
+import { arrayValues, freezeRecord, isDeepRecord } from '@bablr/agast-helpers/object';
 import { buildFlags, getRoot } from '@bablr/agast-helpers/path';
 import { m } from '@bablr/helpers/grammar';
 import { evaluateReturn } from '@bablr/stream-helpers';

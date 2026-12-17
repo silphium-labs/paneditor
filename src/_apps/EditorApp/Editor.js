@@ -268,7 +268,7 @@ function* __Editor() {
   //   return stack.value.fragment;
   // };
 
-  yield '<div {class: "editor"}>';
+  yield '<div { class: "editor-app" }>';
   // {fragment()}
   yield '"Editor"';
   yield '</>';

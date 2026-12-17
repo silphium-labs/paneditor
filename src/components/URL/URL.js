@@ -4,15 +4,15 @@ import PathSegment from './PathSegment.js';
 import { getContext } from '../signal.js';
 import { arrayValues } from '@bablr/stream-helpers';
 
-export function* __URL({ activeApp, cwd }) {
+export function* __URL({ focusedApp, cwd }) {
   yield '<span { class: "url" }>';
   yield '<span { class: "segment os-segment" }>';
   yield '"far"';
   yield '</>';
 
   yield '<span { class: "segment app-segment" }>';
-  if (activeApp()) {
-    yield printString(activeApp().name);
+  if (focusedApp()) {
+    yield printString(focusedApp().name);
   }
 
   for (let segment of arrayValues(cwd())) {
@@ -25,8 +25,8 @@ export function* __URL({ activeApp, cwd }) {
 
 let URL =
   () =>
-  ({ ctx: { activeApp, cwd } }) => {
-    return __URL({ activeApp, cwd });
+  ({ ctx: { focusedApp, cwd } }) => {
+    return __URL({ focusedApp, cwd });
   };
 
 export default URL;

@@ -18,8 +18,9 @@ let defaultFs = treeFromString(`
 let System = ({ keydown, keyup }) => {
   let cwd = signal(freezeRecord([]));
   let fs = signal(defaultFs);
-  let activeApp = signal();
-  let context = { activeApp, cwd, fs };
+  let activeApps = signal(freezeRecord([]));
+  let focusedApp = signal(null);
+  let context = { activeApps, focusedApp, cwd, fs };
 
   return function* () {
     yield '<div { class: "system" }>';
