@@ -4,12 +4,6 @@ import { on, send, signal } from '../signal.js';
 
 let metaByApp = new WeakMap();
 
-let buildKeySignal = (app, focusedApp, sourceSignal) => {
-  let derivedSignal = signal();
-
-  return derivedSignal;
-};
-
 // prettier-ignore
 let AppFrame = ({ keydown, keyup }) => function* ({ ctx }) {
   let { activeApps, focusedApp } = ctx;
@@ -19,9 +13,7 @@ let AppFrame = ({ keydown, keyup }) => function* ({ ctx }) {
     let meta = metaByApp.get(app);
 
     if (!meta) {
-      let keydown_ = buildKeySignal(app, focusedApp, keydown);
-      let keyup_ = buildKeySignal(app, focusedApp, keyup);
-      let signals = { keydown: keydown_, keyup: keyup_ };
+      let signals = { keydown: signal(), keyup: signal() };
       let component = app.component(signals);
 
       meta = { component, signals }
