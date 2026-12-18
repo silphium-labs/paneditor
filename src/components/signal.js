@@ -272,11 +272,11 @@ export function untrack(fn) {
 
 export function on(deps, fn, options) {
   let isArray = Array.isArray(deps);
-  let outerInput;
+  let prevInput;
   let defer = options && options.defer;
 
   let first = true;
-  return createEffect((outerValue) => {
+  return createEffect((prevValue) => {
     let input;
     if (isArray) {
       input = Array(deps.length);
@@ -285,13 +285,13 @@ export function on(deps, fn, options) {
     if (defer) {
       defer = false;
       first = false;
-      return outerValue;
+      return prevValue;
     }
     let result;
     if (!first) {
-      untrack(() => fn(input, outerInput, outerValue));
+      untrack(() => fn(input, prevInput, prevValue));
     }
-    outerInput = input;
+    prevInput = input;
     first = false;
     return result;
   });

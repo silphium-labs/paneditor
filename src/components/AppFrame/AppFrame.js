@@ -2,16 +2,10 @@ import { arrayValues } from '@bablr/agast-helpers/object';
 import './AppFrame.css';
 import { on, send, signal } from '../signal.js';
 
-let propsByApp = new WeakMap();
+let metaByApp = new WeakMap();
 
 let buildKeySignal = (app, focusedApp, sourceSignal) => {
   let derivedSignal = signal();
-
-  on(sourceSignal, (e) => {
-    if (focusedApp() === app) {
-      send(derivedSignal, e);
-    }
-  });
 
   return derivedSignal;
 };
@@ -22,25 +16,36 @@ let AppFrame = ({ keydown, keyup }) => function* ({ ctx }) {
   yield '<div { class: "appFrame" }>';
   yield '<div { class: "jail" }>';
   for (let app of arrayValues(activeApps())) {
-    // send a derived signal
-    // keep the derived signals stable with respect to the originals
+    let meta = metaByApp.get(app);
 
-    let props = propsByApp.get(app);
-    let keydown_ = keydown;
-    let keyup_ = keyup;
+    if (!meta) {
+      let keydown_ = buildKeySignal(app, focusedApp, keydown);
+      let keyup_ = buildKeySignal(app, focusedApp, keyup);
+      let signals = { keydown: keydown_, keyup: keyup_ };
+      let component = app.component(signals);
 
-    if (!props) {
-      let keydown = buildKeySignal(app, focusedApp, keydown_);
-      let keyup = buildKeySignal(app, focusedApp, keyup_);
-      propsByApp.set(props = { keydown, keyup })
+      meta = { component, signals }
+      metaByApp.set(app, meta);
     }
 
-    yield '<(App)>';
-    yield app.component(props);
+    yield '<div { class: "app" }>';
+      yield* ['<(App)>', meta.component, '</>'];
     yield '</>';
   }
   yield '</>';
   yield '</>';
+
+  on(keydown, (e) => {
+    let { signals } = metaByApp.get(focusedApp());
+
+    send(signals.keydown, e);
+  });
+
+  on(keyup, (e) => {
+    let { signals } = metaByApp.get(focusedApp());
+
+    send(signals.keyup, e);
+  });
 }
 
 export default AppFrame;

@@ -1,5 +1,5 @@
 import './TerminalApp.css';
-import { batch, on, send, signal } from '../../components/signal.js';
+import { batch, on, onCleanup, send, signal } from '../../components/signal.js';
 import { freezeRecord } from '@bablr/agast-helpers/object';
 import * as BList from '@bablr/agast-helpers/b-list';
 import Evaluation from './Evaluation.js';
@@ -19,18 +19,19 @@ let applyEvent = (str, evt) => {
 };
 
 export function* __TerminalApp({ command, evaluations, prevNode, keydown }) {
-  // prettier-ignore
-  {
+  if (prevNode) {
+    yield prevNode;
+  } else {
     yield '<div { class: "terminal-app" }>';
-      if (BList.getSize(evaluations())) {
-        // use solid component developed for tree view?
-        // it could incrementally redraw a btree
-        for (let { command } of BList.traverse(evaluations())) {
-          yield* ['<(Evaluation)>', Evaluation({ command, run: true }), '</>'];
-        }
+    if (BList.getSize(evaluations())) {
+      // use solid component developed for tree view?
+      // it could incrementally redraw a btree
+      for (let { command } of BList.traverse(evaluations())) {
+        yield* ['<(Evaluation)>', Evaluation({ command, run: true }), '</>'];
       }
+    }
 
-      yield* ['<(Evaluation)>', Evaluation({ command, run: false }), '</>'];
+    yield* ['<(Evaluation)>', Evaluation({ command, run: false }), '</>'];
     yield '</>';
   }
 

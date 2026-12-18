@@ -325,8 +325,6 @@ function __render(rootContext) {
 }
 
 function ___render(rootContext) {
-  let returnSignal = signal();
-
   return createComponentRoot(() => {
     return runComponentWithContext(rootContext, () => {
       return createComponentEffect(() => {
@@ -730,11 +728,9 @@ function ___render(rootContext) {
 
             if (!nodeIsComplete(finishedNode)) throw new Error();
 
-            send(returnSignal, finishedNode);
-
             // if (resultPath.length) throw new Error();
 
-            returnValue = returnSignal;
+            returnValue = finishedNode;
 
             if (!componentStack.length) break;
 
@@ -763,7 +759,6 @@ function ___render(rootContext) {
             startIndexes,
             startIndex,
             step,
-            returnValue,
           } = callStack.pop());
         } while (true);
 
