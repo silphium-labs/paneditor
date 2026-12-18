@@ -27,14 +27,13 @@ let AppFrame = ({ keydown, keyup }) => function* ({ ctx }) {
   yield '</>';
   yield '</>';
 
-  let focused = focusedApp();
 
   on(keydown, (e) => {
-    if (focused) send(metaByApp.get(focused).signals.keydown, e);
+    if (focusedApp()) send(metaByApp.get(focusedApp()).signals.keydown, e);
   });
 
   on(keyup, (e) => {
-    if (focused) send(metaByApp.get(focused).signals.keyup, e);
+    if (focusedApp()) send(metaByApp.get(focusedApp()).signals.keyup, e);
   });
 }
 
