@@ -138,8 +138,8 @@ export function signal(value, options) {
 
   let s = {
     value,
-    observers: null,
-    observerSlots: null,
+    observers: undefined,
+    observerIndexes: undefined,
     comparator: options.equals || undefined,
   };
 
@@ -206,8 +206,8 @@ export function createMemo(fn, value, options) {
 
   let c = createComputation(fn, value);
   // TODO fix monomorphism!
-  c.observers = null;
-  c.observerSlots = null;
+  c.observers = undefined;
+  c.observerIndexes = undefined;
   c.comparator = options.equals || undefined;
 
   runComputation(c);
@@ -448,27 +448,20 @@ export function readSignal() {
   }
 
   if (Listener) {
-    let observers = this.observers;
+    let { sources = [], sourceIndexes = [] } = Listener;
+    let { observers = [], observerIndexes = [] } = this;
 
-    if (!observers || observers[observers.length - 1] !== Listener) {
-      let sSlot = observers ? observers.length : 0;
-
-      if (!Listener.sources) {
-        Listener.sources = [this];
-        Listener.sourceSlots = [sSlot];
-      } else {
-        Listener.sources.push(this);
-        Listener.sourceSlots.push(sSlot);
-      }
-
-      if (!observers) {
-        this.observers = [Listener];
-        this.observerSlots = [Listener.sources.length - 1];
-      } else {
-        observers.push(Listener);
-        this.observerSlots.push(Listener.sources.length - 1);
-      }
+    if (!observers.length || observers[observers.length - 1] !== Listener) {
+      sources.push(this);
+      sourceIndexes.push(observers.length);
+      observers.push(Listener);
+      observerIndexes.push(sources.length - 1);
     }
+
+    this.observers = observers;
+    this.observerIndexes = observerIndexes;
+    Listener.sources = sources;
+    Listener.sourceIndexes = sourceIndexes;
   }
 
   return this.value;
@@ -612,8 +605,8 @@ function createComputation(fn, init, pure = true, state = 0, user = false) {
     state,
     updatedAt: null,
     owned: null,
-    sources: null,
-    sourceSlots: null,
+    sources: undefined,
+    sourceIndexes: undefined,
     cleanups: null,
     value: init,
     owner: Owner,
@@ -623,8 +616,8 @@ function createComputation(fn, init, pure = true, state = 0, user = false) {
   };
 
   if (Owner !== null && Owner !== UNOWNED) {
-    if (!Owner.owned) Owner.owned = [c];
-    else Owner.owned.push(c);
+    Owner.owned ||= [];
+    Owner.owned.push(c);
   }
 
   return c;
@@ -743,33 +736,36 @@ function markDownstream(node) {
 }
 
 function cleanup(node, recompute) {
+  let { sources = [], sourceIndexes = [], owned, cleanups } = node;
   let i;
-  if (node.sources) {
-    while (node.sources.length) {
-      let source = node.sources.pop(),
-        index = node.sourceSlots.pop(),
-        obs = source.observers;
-      if (obs && obs.length) {
-        let n = obs.pop(),
-          s = source.observerSlots.pop();
-        if (index < obs.length) {
-          n.sourceSlots[s] = index;
-          obs[index] = n;
-          source.observerSlots[index] = s;
-        }
+
+  while (sources.length) {
+    let source = sources.pop();
+    let index = sourceIndexes.pop();
+    let { observers, observerIndexes } = source;
+
+    if (observers && observers.length) {
+      let n = observers.pop();
+      let s = observerIndexes.pop();
+
+      if (index < observers.length) {
+        n.sourceIndexes[s] = index;
+        observers[index] = n;
+        observerIndexes[index] = s;
       }
     }
   }
 
-  if (node.owned) {
-    for (i = node.owned.length - 1; i >= 0; i--) cleanup(node.owned[i]);
+  if (owned) {
+    for (i = owned.length - 1; i >= 0; i--) cleanup(owned[i]);
     node.owned = null;
   }
 
-  if (node.cleanups) {
-    for (i = node.cleanups.length - 1; i >= 0; i--) node.cleanups[i]();
+  if (cleanups) {
+    for (i = cleanups.length - 1; i >= 0; i--) cleanups[i]();
     node.cleanups = null;
   }
+
   node.state = 0;
 }
 
