@@ -12,8 +12,8 @@ let ERROR = null;
 let STALE = 1;
 let PENDING = 2;
 let UNOWNED = {
-  owned: null,
-  cleanups: null,
+  owned: undefined,
+  cleanups: undefined,
   context: null,
   owner: null,
 };
@@ -36,8 +36,8 @@ export function createRoot(fn, owner = Owner) {
   let root = unowned
     ? UNOWNED
     : {
-        owned: null,
-        cleanups: null,
+        owned: undefined,
+        cleanups: undefined,
         context: owner ? owner.context : {},
         owner,
       };
@@ -60,8 +60,8 @@ export function* createComponentRoot(comp, owner = Owner) {
   let root = unowned
     ? UNOWNED
     : {
-        owned: null,
-        cleanups: null,
+        owned: undefined,
+        cleanups: undefined,
         context: owner ? owner.context : {},
         owner,
       };
@@ -298,9 +298,11 @@ export function onMount(fn) {
 }
 
 export function onCleanup(fn) {
-  if (Owner === null);
-  else if (Owner.cleanups === null) Owner.cleanups = [fn];
-  else Owner.cleanups.push(fn);
+  if (Owner) {
+    Owner.cleanups ||= [];
+    Owner.cleanups.push(fn);
+  }
+
   return fn;
 }
 
@@ -323,8 +325,8 @@ export const getContext = () => {
 
 export const buildOwner = (context, parent = Owner) => {
   return {
-    owned: null,
-    cleanups: null,
+    owned: undefined,
+    cleanups: undefined,
     context: parent ? { ...parent.context, ...context } : context,
     owner: parent,
   };
@@ -532,7 +534,7 @@ function* runComponentComputation(node) {
     if (node.pure) {
       node.state = STALE;
       node.owned && node.owned.forEach((n) => cleanup(n));
-      node.owned = null;
+      node.owned = undefined;
     }
 
     // won't be picked up until next update
@@ -575,7 +577,7 @@ function runComputation(node) {
     if (node.pure) {
       node.state = STALE;
       node.owned && node.owned.forEach((n) => cleanup(n));
-      node.owned = null;
+      node.owned = undefined;
     }
 
     // won't be picked up until next update
@@ -604,10 +606,10 @@ function createComputation(fn, init, pure = true, state = 0, user = false) {
     fn,
     state,
     updatedAt: null,
-    owned: null,
+    owned: undefined,
     sources: undefined,
     sourceIndexes: undefined,
-    cleanups: null,
+    cleanups: undefined,
     value: init,
     owner: Owner,
     context: Owner ? Owner.context : {},
@@ -736,7 +738,7 @@ function markDownstream(node) {
 }
 
 function cleanup(node, recompute) {
-  let { sources = [], sourceIndexes = [], owned, cleanups } = node;
+  let { sources = [], sourceIndexes = [], owned = [], cleanups = [] } = node;
   let i;
 
   while (sources.length) {
@@ -756,16 +758,12 @@ function cleanup(node, recompute) {
     }
   }
 
-  if (owned) {
-    for (i = owned.length - 1; i >= 0; i--) cleanup(owned[i]);
-    node.owned = null;
-  }
+  for (i = owned.length - 1; i >= 0; i--) cleanup(owned[i]);
 
-  if (cleanups) {
-    for (i = cleanups.length - 1; i >= 0; i--) cleanups[i]();
-    node.cleanups = null;
-  }
+  for (i = cleanups.length - 1; i >= 0; i--) cleanups[i]();
 
+  node.owned = undefined;
+  node.cleanups = undefined;
   node.state = 0;
 }
 
