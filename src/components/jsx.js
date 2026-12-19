@@ -414,13 +414,13 @@ function ___render() {
 
             return createComponentRoot((dispose) => {
               __dispose = dispose;
-              let inital = true;
+              let initial = true;
 
               return createComponentEffect(() => {
-                if (inital) {
-                  inital = false;
+                if (initial) {
+                  initial = false;
 
-                  return runComponentWithOwner(owner, scope);
+                  return scope();
                 } else {
                   runWithContext(newContext, __render());
                 }
@@ -489,11 +489,11 @@ function ___render() {
 
               iter = untrackComponent(() => {
                 return createComponentRoot(() => {
-                  let inital = true;
+                  let initial = true;
 
                   return createComponentEffect(() => {
-                    if (inital) {
-                      inital = false;
+                    if (initial) {
+                      initial = false;
 
                       return comp();
                     } else {
@@ -672,13 +672,13 @@ function ___render() {
                   owner = buildOwner(newContext, owner);
 
                   return createComponentRoot((dispose) => {
-                    let inital = true;
+                    let initial = true;
 
                     dispose__ = dispose;
 
                     return createComponentEffect(() => {
-                      if (inital) {
-                        inital = false;
+                      if (initial) {
+                        initial = false;
 
                         return comp();
                       } else {
