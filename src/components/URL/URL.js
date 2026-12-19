@@ -1,7 +1,6 @@
 import { printString } from 'agast';
 import './URL.css';
 import PathSegment from './PathSegment.js';
-import { getContext } from '../signal.js';
 import { arrayValues } from '@bablr/stream-helpers';
 
 export function* __URL({ focusedApp, cwd }) {

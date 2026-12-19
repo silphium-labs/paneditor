@@ -1,6 +1,6 @@
 import { arrayValues } from '@bablr/agast-helpers/object';
 import './AppFrame.css';
-import { on, send, signal } from '../signal.js';
+import { on, onCleanup, send, signal } from '../signal.js';
 
 let metaByApp = new WeakMap();
 
@@ -9,6 +9,8 @@ let AppFrame = ({ keydown, keyup }) => function* ({ ctx }) {
   let { activeApps, focusedApp } = ctx;
   yield '<div { class: "appFrame" }>';
   yield '<div { class: "jail" }>';
+  debugger
+  // how is activeApps() suppposed to get onto an owner?
   for (let app of arrayValues(activeApps())) {
     let meta = metaByApp.get(app);
 
@@ -16,7 +18,7 @@ let AppFrame = ({ keydown, keyup }) => function* ({ ctx }) {
       let signals = { keydown: signal(), keyup: signal() };
       let component = app.component(signals);
 
-      meta = { component, signals }
+      meta = { component, signals };
       metaByApp.set(app, meta);
     }
 
@@ -27,13 +29,16 @@ let AppFrame = ({ keydown, keyup }) => function* ({ ctx }) {
   yield '</>';
   yield '</>';
 
-
   on(keydown, (e) => {
     if (focusedApp()) send(metaByApp.get(focusedApp()).signals.keydown, e);
   });
 
   on(keyup, (e) => {
     if (focusedApp()) send(metaByApp.get(focusedApp()).signals.keyup, e);
+  });
+
+  onCleanup(() => {
+    debugger
   });
 }
 

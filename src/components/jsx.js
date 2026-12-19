@@ -35,9 +35,13 @@ import {
   createComponentEffect,
   send,
   signal,
-  getContext,
   untrackComponent,
-  runComponentWithContext,
+  createEffect,
+  runWithContext,
+  createRoot,
+  buildOwner,
+  runComponentWithOwner,
+  getOwner,
 } from './signal.js';
 import classNames from 'classnames';
 import { streamFromTree } from 'bablr/enhanceable';
@@ -53,6 +57,7 @@ let porcelain = { porcelain: true };
 let Component = Symbol('Component');
 let HtmlNode = Symbol('HtmlNode');
 let HtmlStartIndex = Symbol('HtmlStartIndex');
+let Dispose = Symbol('Dispose');
 
 let propertyIsFull = (property) => {
   if (isString(property)) return true;
@@ -305,17 +310,24 @@ let advanceMutablePath = (path, tag) => {
 };
 
 export const render = (component) => {
-  let rootContext = {
-    [Component]: component,
-    [HtmlNode]: body,
-    [HtmlStartIndex]: 0,
-  };
+  return createRoot((dispose) => {
+    let rootContext = {
+      [Component]: component,
+      [Dispose]: dispose,
+      [HtmlNode]: body,
+      [HtmlStartIndex]: 0,
+    };
 
-  return __render(rootContext);
+    return runWithContext(rootContext, () => {
+      return createEffect(() => {
+        return __render();
+      });
+    });
+  });
 };
 
-function __render(rootContext) {
-  let iter = ___render(rootContext)[Symbol.iterator]();
+function __render() {
+  let iter = ___render()[Symbol.iterator]();
   let step;
   do {
     step = iter.next();
@@ -324,38 +336,293 @@ function __render(rootContext) {
   return step.value;
 }
 
-function ___render(rootContext) {
-  return createComponentRoot(() => {
-    return runComponentWithContext(rootContext, () => {
-      return createComponentEffect(() => {
-        let callStack = [];
-        let componentStack = [];
-        let holdingHTMLNode = null;
-        let holding = null;
-        let shiftStack = [];
-        let componentPath = [];
-        let context = getContext();
-        let htmlNode = context[HtmlNode];
-        let resultPath = [];
-        let startIndexes = [];
-        let startIndex = context[HtmlStartIndex];
-        let returnValue = undefined;
-        let iter = context[Component]();
-        let step = undefined;
-        let lastNode = undefined;
+function ___render() {
+  let callStack = [];
+  let componentStack = [];
+  let holdingHTMLNode = null;
+  let holding = null;
+  let shiftStack = [];
+  let componentPath = [];
+  let owner = getOwner();
+  let htmlNode = owner.context[HtmlNode];
+  let resultPath = [];
+  let startIndexes = [];
+  let startIndex = owner.context[HtmlStartIndex];
+  let returnValue = undefined;
+  let iter = owner.context[Component]();
+  let step = undefined;
+  let lastNode = undefined;
 
-        outerloop: do {
-          do {
-            while (!(step = iter.next(returnValue)).done) {
-              let tag_ = step.value;
+  outerloop: do {
+    if (htmlNode.children[startIndex]) {
+      let { context } = htmlNode.children[startIndex].owner;
+      debugger;
+      context[Dispose]();
+    }
 
-              if (isPlainObject(tag_)) {
-                let { context: context_, scope } = tag_;
+    do {
+      while (!(step = iter.next(returnValue)).done) {
+        let tag_ = step.value;
 
-                componentStack.push({ iter, resultPath, componentPath });
+        if (isPlainObject(tag_)) {
+          let { context: context_, scope } = tag_;
+
+          componentStack.push({ iter, resultPath, componentPath });
+
+          callStack.push({
+            owner,
+            iter,
+            componentStack,
+            holdingHTMLNode,
+            holding,
+            shiftStack,
+            resultPath,
+            componentPath,
+            htmlNode,
+            startIndexes,
+            startIndex,
+            step,
+            returnValue,
+          });
+
+          componentStack = [];
+          holdingHTMLNode = null;
+          holding = null;
+          shiftStack = [];
+          resultPath = [];
+          componentPath = [];
+          startIndexes = [];
+          // startIndex = existingStartIndex || htmlNode.children.length;
+          startIndex = htmlNode.children.length;
+          returnValue = undefined;
+          iter = undefined;
+          step = undefined;
+
+          iter = untrackComponent(() => {
+            let __dispose;
+            let _dispose = () => __dispose();
+            let newContext = {
+              ...owner.context,
+              ...context_,
+              [Component]: scope,
+              [Dispose]: _dispose,
+              [HtmlNode]: htmlNode,
+              [HtmlStartIndex]: startIndex,
+            };
+
+            owner = buildOwner(newContext, owner);
+
+            return createComponentRoot((dispose) => {
+              __dispose = dispose;
+              let inital = true;
+
+              return createComponentEffect(() => {
+                if (inital) {
+                  inital = false;
+
+                  return runComponentWithOwner(owner, scope);
+                } else {
+                  runWithContext(newContext, __render());
+                }
+              });
+            }, owner);
+          })[Symbol.iterator]();
+
+          continue outerloop;
+        }
+
+        let tag = parseTag(tag_);
+
+        console.log(isFunction(tag_) ? '[Function fn]' : String(tag_));
+
+        returnValue = undefined;
+
+        switch (tag.type) {
+          case TreeNode:
+          case Property: {
+            let node = tag.type === Property ? tag.value[4] : tag.value;
+            let sigilTag = parseTag(node[0]);
+
+            if (sigilTag.value.isComponent || componentPath.length) {
+              advanceMutablePath(componentPath, tag_);
+            } else {
+              advanceMutablePath(resultPath, tag_);
+
+              applyTagsToElement(htmlNode, streamFromTree(node));
+            }
+
+            if (sigilTag.value.isComponent) {
+              componentStack.push({ iter, resultPath, componentPath });
+
+              let fn = node[1];
+
+              callStack.push({
+                owner,
+                iter,
+                componentStack,
+                holdingHTMLNode,
+                holding,
+                shiftStack,
+                resultPath,
+                componentPath,
+                htmlNode,
+                startIndexes,
+                startIndex,
+                step,
+                returnValue,
+              });
+
+              componentStack = [];
+              holdingHTMLNode = null;
+              holding = null;
+              shiftStack = [];
+              resultPath = [];
+              componentPath = [];
+              startIndexes = [];
+              // startIndex = existingStartIndex || htmlNode.children.length;
+              startIndex = htmlNode.children.length;
+              returnValue = undefined;
+              iter = undefined;
+              step = undefined;
+
+              let comp = () => fn({ ctx: owner.context, callNode: node, prevNode: undefined });
+
+              iter = untrackComponent(() => {
+                return createComponentRoot(() => {
+                  let inital = true;
+
+                  return createComponentEffect(() => {
+                    if (inital) {
+                      inital = false;
+
+                      return comp();
+                    } else {
+                      __render();
+                    }
+                  });
+                }, owner);
+              })[Symbol.iterator]();
+
+              continue outerloop;
+            }
+            break;
+          }
+
+          case OpenTag: {
+            let { isComponent, name, literalValue, attributes, events, isSelfClosing } = tag.value;
+
+            if (printTag(tag) === '<^>') {
+              shiftStack.push(resultPath);
+              resultPath = [];
+            } else if (isComponent || componentPath.length) {
+              componentStack.push({ iter, resultPath, componentPath });
+              componentPath = [];
+
+              advanceMutablePath(componentPath, tag_);
+
+              startIndexes.push(startIndex);
+              startIndex = 0;
+            } else {
+              let isBody = htmlNode === body && name === Symbol.for('body');
+
+              // if (!isBody && !resultPath.length && !resultPathStack.length) throw new Error();
+
+              advanceMutablePath(resultPath, tag_);
+
+              let newNode = name
+                ? isBody
+                  ? body
+                  : document.createElement(name.description)
+                : null;
+
+              for (let { 0: key, 1: value } of recordEntries(attributes)) {
+                newNode.setAttribute(key, value);
+              }
+
+              if (literalValue) {
+                let textNode = document.createTextNode(literalValue.value.value);
+                if (name) {
+                  newNode.append(textNode);
+                } else {
+                  newNode = textNode;
+                }
+              }
+
+              if (!isBody) {
+                if (startIndex !== undefined && startIndex < htmlNode.children.length) {
+                  htmlNode.replaceChild(newNode, htmlNode.children[startIndex]);
+                } else {
+                  htmlNode.append(newNode);
+                }
+              }
+
+              returnValue = Object.create(null);
+
+              for (let { 0: name, 1: localName } of recordEntries(events)) {
+                let signal_ = signal();
+                newNode.addEventListener(name, (e) => {
+                  // runWithOwner(owner, () => {
+                  send(signal_, buildEventFacade(e));
+                  // });
+                });
+                returnValue[localName] = signal_;
+              }
+
+              if (!isSelfClosing) {
+                startIndexes.push(startIndex);
+                startIndex = 0;
+
+                htmlNode = newNode;
+              } else {
+                startIndex++;
+              }
+            }
+
+            break;
+          }
+
+          case Function: {
+            let fn = tag.value;
+
+            if (!componentPath.length) throw new Error();
+            let openTag = parseTag(arrayLast(componentPath)[0]);
+            if (!openTag || !openTag.value.isComponent) throw new Error();
+
+            advanceMutablePath(componentPath, fn);
+
+            if (openTag.value.isSelfClosing) {
+              throw new Error();
+            }
+
+            break;
+          }
+
+          case CloseTag: {
+            let lastNode_ = lastNode;
+            lastNode = arrayLast(resultPath);
+
+            if (!resultPath.length && shiftStack.length) {
+              resultPath = shiftStack.pop();
+
+              startIndex = startIndexes.pop() + 1;
+
+              advanceMutablePath(resultPath, lastNode_);
+            } else if (componentPath.length) {
+              let depth = componentPath.length - 1;
+
+              let topPathFrame = arrayLast(componentPath);
+
+              advanceMutablePath(componentPath, tag_);
+
+              startIndex = startIndexes.pop() + 1;
+
+              let finishedNode = depth ? arrayLast(topPathFrame)[4] : topPathFrame;
+
+              if (parseTag(finishedNode[0]).value.isComponent) {
+                let fn = finishedNode[1];
 
                 callStack.push({
-                  context,
+                  owner,
                   iter,
                   componentStack,
                   holdingHTMLNode,
@@ -383,387 +650,155 @@ function ___render(rootContext) {
                 iter = undefined;
                 step = undefined;
 
-                let newContext = { ...context, ...context_ };
-
-                context = newContext;
+                let ctx = owner.context;
+                let callNode = finishedNode;
+                let prevNode = htmlNode.children[startIndex]?.agAST;
+                let comp = () => fn({ ctx, callNode, prevNode });
 
                 iter = untrackComponent(() => {
-                  return createComponentRoot(() => {
+                  let dispose__;
+                  let dispose_ = () => {
+                    dispose__();
+                  };
+
+                  let newContext = {
+                    ...owner.context,
+                    [Component]: comp,
+                    [Dispose]: dispose_,
+                    [HtmlNode]: htmlNode,
+                    [HtmlStartIndex]: startIndex,
+                  };
+
+                  owner = buildOwner(newContext, owner);
+
+                  return createComponentRoot((dispose) => {
                     let inital = true;
+
+                    dispose__ = dispose;
 
                     return createComponentEffect(() => {
                       if (inital) {
                         inital = false;
 
-                        return runComponentWithContext(newContext, scope);
+                        return comp();
                       } else {
-                        __render(newContext);
+                        __render();
                       }
                     });
-                  });
+                  }, owner);
                 })[Symbol.iterator]();
-
-                context = context_;
 
                 continue outerloop;
               }
+            } else {
+              let finishedHtmlNode = htmlNode;
 
-              let tag = parseTag(tag_);
+              finishedHtmlNode.agAST = arrayLast(resultPath);
+              finishedHtmlNode.owner = owner;
 
-              console.log(isFunction(tag_) ? '[Function fn]' : String(tag_));
+              htmlNode = htmlNode.parentElement;
 
-              returnValue = undefined;
+              advanceMutablePath(resultPath, tag_);
 
-              switch (tag.type) {
-                case TreeNode:
-                case Property: {
-                  let node = tag.type === Property ? tag.value[4] : tag.value;
-                  let sigilTag = parseTag(node[0]);
-                  if (sigilTag.value.isComponent || componentPath.length) {
-                    advanceMutablePath(componentPath, tag_);
-                  } else {
-                    advanceMutablePath(resultPath, tag_);
-                    // TODO add to DOM
+              freezeNode(finishedHtmlNode.agAST);
 
-                    applyTagsToElement(htmlNode, streamFromTree(node));
-                  }
-
-                  if (sigilTag.value.isComponent) {
-                    componentStack.push({ iter, resultPath, componentPath });
-
-                    let fn = node[1];
-
-                    callStack.push({
-                      context,
-                      iter,
-                      componentStack,
-                      holdingHTMLNode,
-                      holding,
-                      shiftStack,
-                      resultPath,
-                      componentPath,
-                      htmlNode,
-                      startIndexes,
-                      startIndex,
-                      step,
-                      returnValue,
-                    });
-
-                    componentStack = [];
-                    holdingHTMLNode = null;
-                    holding = null;
-                    shiftStack = [];
-                    resultPath = [];
-                    componentPath = [];
-                    startIndexes = [];
-                    // startIndex = existingStartIndex || htmlNode.children.length;
-                    startIndex = htmlNode.children.length;
-                    returnValue = undefined;
-                    iter = undefined;
-                    step = undefined;
-
-                    let comp = () => fn({ ctx: context, callNode: node, prevNode: undefined });
-                    let context_ = context;
-
-                    iter = untrackComponent(() => {
-                      return createComponentRoot(() => {
-                        let inital = true;
-
-                        return createComponentEffect(() => {
-                          if (inital) {
-                            inital = false;
-
-                            return comp();
-                          } else {
-                            __render(context_);
-                          }
-                        });
-                      });
-                    })[Symbol.iterator]();
-
-                    continue outerloop;
-                  }
-                  break;
-                }
-
-                case OpenTag: {
-                  let { isComponent, name, literalValue, attributes, events, isSelfClosing } =
-                    tag.value;
-
-                  if (printTag(tag) === '<^>') {
-                    shiftStack.push(resultPath);
-                    resultPath = [];
-                  } else if (isComponent || componentPath.length) {
-                    componentStack.push({ iter, resultPath, componentPath });
-                    componentPath = [];
-
-                    advanceMutablePath(componentPath, tag_);
-
-                    startIndexes.push(startIndex);
-                    startIndex = 0;
-                  } else {
-                    let isBody = htmlNode === body && name === Symbol.for('body');
-
-                    // if (!isBody && !resultPath.length && !resultPathStack.length) throw new Error();
-
-                    advanceMutablePath(resultPath, tag_);
-
-                    let newNode = name
-                      ? isBody
-                        ? body
-                        : document.createElement(name.description)
-                      : null;
-
-                    for (let { 0: key, 1: value } of recordEntries(attributes)) {
-                      newNode.setAttribute(key, value);
-                    }
-
-                    if (literalValue) {
-                      let textNode = document.createTextNode(literalValue.value.value);
-                      if (name) {
-                        newNode.append(textNode);
-                      } else {
-                        newNode = textNode;
-                      }
-                    }
-
-                    if (!isBody) {
-                      if (startIndex !== undefined && startIndex < htmlNode.children.length) {
-                        htmlNode.replaceChild(newNode, htmlNode.children[startIndex]);
-                      } else {
-                        htmlNode.append(newNode);
-                      }
-                    }
-
-                    returnValue = Object.create(null);
-
-                    for (let { 0: name, 1: localName } of recordEntries(events)) {
-                      let signal_ = signal();
-                      newNode.addEventListener(name, (e) => {
-                        // runWithOwner(owner, () => {
-                        send(signal_, buildEventFacade(e));
-                        // });
-                      });
-                      returnValue[localName] = signal_;
-                    }
-
-                    if (!isSelfClosing) {
-                      startIndexes.push(startIndex);
-                      startIndex = 0;
-
-                      htmlNode = newNode;
-                    } else {
-                      startIndex++;
-                    }
-                  }
-
-                  break;
-                }
-
-                case Function: {
-                  let fn = tag.value;
-
-                  if (!componentPath.length) throw new Error();
-                  let openTag = parseTag(arrayLast(componentPath)[0]);
-                  if (!openTag || !openTag.value.isComponent) throw new Error();
-
-                  advanceMutablePath(componentPath, fn);
-
-                  if (openTag.value.isSelfClosing) {
-                    throw new Error();
-                  }
-
-                  break;
-                }
-
-                case CloseTag: {
-                  let lastNode_ = lastNode;
-                  lastNode = arrayLast(resultPath);
-
-                  if (!resultPath.length && shiftStack.length) {
-                    resultPath = shiftStack.pop();
-
-                    advanceMutablePath(resultPath, lastNode_);
-                  } else if (componentPath.length) {
-                    let depth = componentPath.length - 1;
-
-                    let topPathFrame = arrayLast(componentPath);
-
-                    advanceMutablePath(componentPath, tag_);
-
-                    startIndex = startIndexes.pop() + 1;
-
-                    let finishedNode = depth ? arrayLast(topPathFrame)[4] : topPathFrame;
-
-                    if (parseTag(finishedNode[0]).value.isComponent) {
-                      let fn = finishedNode[1];
-
-                      callStack.push({
-                        context,
-                        iter,
-                        componentStack,
-                        holdingHTMLNode,
-                        holding,
-                        shiftStack,
-                        resultPath,
-                        componentPath,
-                        htmlNode,
-                        startIndexes,
-                        startIndex,
-                        step,
-                        returnValue,
-                      });
-
-                      componentStack = [];
-                      holdingHTMLNode = null;
-                      holding = null;
-                      shiftStack = [];
-                      resultPath = [];
-                      componentPath = [];
-                      startIndexes = [];
-                      // startIndex = existingStartIndex || htmlNode.children.length;
-                      startIndex = htmlNode.children.length;
-                      returnValue = undefined;
-                      iter = undefined;
-                      step = undefined;
-
-                      let ctx = context;
-                      let callNode = finishedNode;
-                      let prevNode = htmlNode.children[startIndex]?.agAST;
-                      let comp = () => fn({ ctx, callNode, prevNode });
-                      let newContext = {
-                        ...context,
-                        [Component]: comp,
-                        [HtmlNode]: htmlNode,
-                        [HtmlStartIndex]: startIndex,
-                      };
-
-                      context = newContext;
-
-                      iter = untrackComponent(() => {
-                        return createComponentRoot(() => {
-                          let inital = true;
-
-                          return createComponentEffect(() => {
-                            if (inital) {
-                              inital = false;
-
-                              return runComponentWithContext(newContext, comp);
-                            } else {
-                              __render(newContext);
-                            }
-                          });
-                        });
-                      })[Symbol.iterator]();
-
-                      continue outerloop;
-                    }
-                  } else {
-                    let finishedHtmlNode = htmlNode;
-
-                    finishedHtmlNode.agAST = arrayLast(resultPath);
-
-                    htmlNode = htmlNode.parentElement;
-
-                    advanceMutablePath(resultPath, tag_);
-
-                    freezeNode(finishedHtmlNode.agAST);
-
-                    startIndex = startIndexes.pop() + 1;
-                  }
-
-                  break;
-                }
-
-                case ShiftTag: {
-                  holdingHTMLNode = htmlNode;
-                  holding = arrayLast(resultPath);
-
-                  htmlNode = htmlNode.parentElement;
-                  resultPath.pop();
-                  break;
-                }
-
-                case GapTag: {
-                  if (holdingHTMLNode) {
-                    htmlNode.append(holdingHTMLNode);
-                    holdingHTMLNode = null;
-                    startIndex = 1;
-                  }
-
-                  let node = holding || buildNode(['<//>']);
-
-                  if (componentPath.length) {
-                    advanceMutablePath(componentPath, node);
-                  } else if (resultPath.length) {
-                    advanceMutablePath(resultPath, node);
-                  }
-                  break;
-                }
-
-                case LiteralTag: {
-                  if (componentPath.length) {
-                    advanceMutablePath(componentPath, tag_);
-                  } else if (resultPath.length) {
-                    advanceMutablePath(resultPath, tag_);
-
-                    let textNode = document.createTextNode(tag.value.value);
-                    htmlNode.append(textNode);
-                  }
-                  break;
-                }
-
-                default: {
-                  if (componentPath.length) {
-                    advanceMutablePath(componentPath, tag_);
-                  } else if (resultPath.length) {
-                    advanceMutablePath(resultPath, tag_);
-                  }
-                  break;
-                }
-              }
+              startIndex = startIndexes.pop() + 1;
             }
 
-            let finishedNode = htmlNode.lastChild.agAST;
+            break;
+          }
 
-            if (!nodeIsComplete(finishedNode)) throw new Error();
+          case ShiftTag: {
+            holdingHTMLNode = htmlNode;
+            holding = arrayLast(resultPath);
 
-            // if (resultPath.length) throw new Error();
+            htmlNode = htmlNode.parentElement;
+            resultPath.pop();
+            break;
+          }
 
-            returnValue = finishedNode;
+          case GapTag: {
+            if (holdingHTMLNode) {
+              htmlNode.append(holdingHTMLNode);
+              holdingHTMLNode = null;
+              startIndex = 1;
+            }
 
-            if (!componentStack.length) break;
-
-            ({ iter, resultPath, componentPath } = componentStack.pop());
-            // htmlNode = htmlNode.parentElement;
+            let node = holding || buildNode(['<//>']);
 
             if (componentPath.length) {
-              advanceMutablePath(componentPath, finishedNode);
+              advanceMutablePath(componentPath, node);
             } else if (resultPath.length) {
-              advanceMutablePath(resultPath, finishedNode);
+              advanceMutablePath(resultPath, node);
             }
-          } while (true);
+            break;
+          }
 
-          if (!callStack.length) break;
+          case LiteralTag: {
+            if (componentPath.length) {
+              advanceMutablePath(componentPath, tag_);
+            } else if (resultPath.length) {
+              advanceMutablePath(resultPath, tag_);
 
-          ({
-            context,
-            iter,
-            componentStack,
-            holdingHTMLNode,
-            holding,
-            shiftStack,
-            resultPath,
-            componentPath,
-            htmlNode,
-            startIndexes,
-            startIndex,
-            step,
-          } = callStack.pop());
-        } while (true);
+              let textNode = document.createTextNode(tag.value.value);
+              htmlNode.append(textNode);
+            }
+            break;
+          }
 
-        return wrap(step.value);
-      });
-    });
-  });
+          default: {
+            if (componentPath.length) {
+              advanceMutablePath(componentPath, tag_);
+            } else if (resultPath.length) {
+              advanceMutablePath(resultPath, tag_);
+            }
+            break;
+          }
+        }
+      }
+
+      let finishedNode = htmlNode.lastChild.agAST;
+
+      if (!nodeIsComplete(finishedNode)) throw new Error();
+
+      // if (resultPath.length) throw new Error();
+
+      returnValue = finishedNode;
+
+      if (!componentStack.length) break;
+
+      ({ iter, resultPath, componentPath } = componentStack.pop());
+      // htmlNode = htmlNode.parentElement;
+
+      if (componentPath.length) {
+        advanceMutablePath(componentPath, finishedNode);
+      } else if (resultPath.length) {
+        advanceMutablePath(resultPath, finishedNode);
+      }
+    } while (true);
+
+    if (!callStack.length) break;
+
+    let startIndex_ = startIndex;
+    let htmlNode_ = htmlNode;
+    ({
+      owner,
+      iter,
+      componentStack,
+      holdingHTMLNode,
+      holding,
+      shiftStack,
+      resultPath,
+      componentPath,
+      htmlNode,
+      startIndexes,
+      startIndex,
+      step,
+    } = callStack.pop());
+    if (htmlNode_ === htmlNode) {
+      startIndex += startIndex_;
+    }
+  } while (true);
+
+  return wrap(step.value);
 }

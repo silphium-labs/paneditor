@@ -1,6 +1,6 @@
-// MIT License
-
+// Copyright (c) 2017 Adam Haile
 // Copyright (c) 2016-2025 Ryan Carniato
+// Copyright (c) 2026 Conrad Buck
 
 // From https://github.com/solidjs/solid/blob/99714d4e2875d2d7ef8023e82f4ef6aa63ff0752/packages/solid/src/reactive/signal.ts
 
@@ -11,7 +11,7 @@ let signalOptions = { equals: equalFn };
 let ERROR = null;
 let STALE = 1;
 let PENDING = 2;
-let OUTSIDE_OWNER = {
+let UNOWNED = {
   owned: null,
   cleanups: null,
   context: null,
@@ -32,16 +32,16 @@ export const send = (signal, value) => {
 
 export function createRoot(fn, owner = Owner) {
   let listener = Listener;
-  let outsideOwner = owner !== null;
-  let root = outsideOwner
-    ? OUTSIDE_OWNER
+  let unowned = fn.length === 0;
+  let root = unowned
+    ? UNOWNED
     : {
         owned: null,
         cleanups: null,
         context: owner ? owner.context : {},
         owner,
       };
-  let updateFn = outsideOwner ? () => fn() : () => fn(createDisposer(root));
+  let updateFn = unowned ? () => fn() : () => fn(createDisposer(root));
 
   Owner = root;
   Listener = null;
@@ -56,23 +56,24 @@ export function createRoot(fn, owner = Owner) {
 
 export function* createComponentRoot(comp, owner = Owner) {
   let listener = Listener;
-  let unowned = owner !== null;
+  let unowned = comp.length === 0;
   let root = unowned
-    ? OUTSIDE_OWNER
+    ? UNOWNED
     : {
         owned: null,
         cleanups: null,
         context: owner ? owner.context : {},
         owner,
       };
-  let dispose = unowned ? null : createDisposer(root);
 
   let iter, step, returnValue;
 
   try {
     Owner = root;
     Listener = null;
-    iter = runComponentUpdates(comp, true)[Symbol.iterator]();
+
+    let updateFn = unowned ? () => comp() : () => comp(createDisposer(root));
+    iter = runComponentUpdates(updateFn, true)[Symbol.iterator]();
 
     for (;;) {
       Owner = root;
@@ -86,12 +87,7 @@ export function* createComponentRoot(comp, owner = Owner) {
       returnValue = yield step.value;
     }
 
-    let disposeComponent = step.value;
-
-    return () => {
-      disposeComponent?.();
-      dispose?.();
-    };
+    return returnValue;
   } finally {
     Listener = listener;
     Owner = owner;
@@ -134,7 +130,7 @@ export function* untrackComponent(comp) {
 // which holds `fn`: whoever keeps the dispose function would keep `fn` and
 // everything it closes over (e.g. the list a mapArray row was created from).
 function createDisposer(root) {
-  return () => untrack(() => cleanNode(root));
+  return () => untrack(() => cleanup(root));
 }
 
 export function signal(value, options) {
@@ -325,14 +321,29 @@ export const getContext = () => {
   return Owner?.context;
 };
 
-export const buildOwner = (context) => {
+export const buildOwner = (context, parent = Owner) => {
   return {
     owned: null,
     cleanups: null,
-    context: Owner ? { ...Owner.context, ...context } : context,
-    owner: Owner,
+    context: parent ? { ...parent.context, ...context } : context,
+    owner: parent,
   };
 };
+
+export function runWithContext(context, fn) {
+  let outer = Owner.context;
+  let inner = { ...outer, ...context };
+
+  Owner.context = inner;
+
+  try {
+    return fn();
+  } catch (err) {
+    handleError(err);
+  } finally {
+    Owner.context = outer;
+  }
+}
 
 export function* runComponentWithContext(context, comp) {
   let outer = Owner.context;
@@ -498,7 +509,7 @@ export function writeSignal(node, value, isComp) {
 function* runComponentComputation(node) {
   if (!node.fn) return;
 
-  cleanNode(node, true);
+  cleanup(node, true);
 
   let time = ExecCount;
   let { value } = node;
@@ -527,7 +538,7 @@ function* runComponentComputation(node) {
   } catch (err) {
     if (node.pure) {
       node.state = STALE;
-      node.owned && node.owned.forEach((n) => cleanNode(n));
+      node.owned && node.owned.forEach((n) => cleanup(n));
       node.owned = null;
     }
 
@@ -555,7 +566,7 @@ function* runComponentComputation(node) {
 function runComputation(node) {
   if (!node.fn) return;
 
-  cleanNode(node, true);
+  cleanup(node, true);
 
   let time = ExecCount;
   let { value } = node;
@@ -570,7 +581,7 @@ function runComputation(node) {
   } catch (err) {
     if (node.pure) {
       node.state = STALE;
-      node.owned && node.owned.forEach((n) => cleanNode(n));
+      node.owned && node.owned.forEach((n) => cleanup(n));
       node.owned = null;
     }
 
@@ -611,7 +622,7 @@ function createComputation(fn, init, pure = true, state = 0, user = false) {
     user,
   };
 
-  if (Owner !== null && Owner !== OUTSIDE_OWNER) {
+  if (Owner !== null && Owner !== UNOWNED) {
     if (!Owner.owned) Owner.owned = [c];
     else Owner.owned.push(c);
   }
@@ -731,7 +742,7 @@ function markDownstream(node) {
   }
 }
 
-function cleanNode(node, recompute) {
+function cleanup(node, recompute) {
   let i;
   if (node.sources) {
     while (node.sources.length) {
@@ -751,7 +762,7 @@ function cleanNode(node, recompute) {
   }
 
   if (node.owned) {
-    for (i = node.owned.length - 1; i >= 0; i--) cleanNode(node.owned[i]);
+    for (i = node.owned.length - 1; i >= 0; i--) cleanup(node.owned[i]);
     node.owned = null;
   }
 

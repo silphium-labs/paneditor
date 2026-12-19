@@ -76,6 +76,10 @@ export function* __TerminalApp({ command, evaluations, prevNode, keydown }) {
       send(command, applyEvent(command(), e));
     }
   });
+
+  onCleanup(() => {
+    debugger;
+  });
 }
 
 let TerminalApp = ({ keydown }) => {
