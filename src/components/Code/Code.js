@@ -3,7 +3,7 @@ import { writeJSExpressionDeep } from '@bablr/helpers/builders';
 import { buildOpen, OpenTag, parseFlags, parseTag, printOpen, ReferenceTag } from 'agast';
 import classNames from 'classnames';
 
-function* Code({ data }) {
+function* __Code({ data }) {
   yield '<span>';
   if (isFunction(data)) {
     yield "<* '[function Function]' />";
@@ -43,6 +43,6 @@ function* Code({ data }) {
   yield '</>';
 }
 
-export default ({ data }) =>
-  () =>
-    Code({ data });
+let Code = ({ props }) => __Code(props);
+
+export default Code;

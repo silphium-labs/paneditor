@@ -15,17 +15,15 @@ export function* __URL({ focusedApp, cwd }) {
   }
 
   for (let segment of arrayValues(cwd())) {
-    yield* ['<(PathSegment)>', PathSegment(segment), '</>'];
+    yield* ['<(PathSegment)>', PathSegment, segment, '</>'];
   }
 
   yield '</>';
   yield '</>';
 }
 
-let URL =
-  () =>
-  ({ ctx: { focusedApp, cwd } }) => {
-    return __URL({ focusedApp, cwd });
-  };
+let URL = ({ ctx: { focusedApp, cwd } }) => {
+  return __URL({ focusedApp, cwd });
+};
 
 export default URL;

@@ -2,8 +2,10 @@ import * as Tags from '@bablr/agast-helpers/tags';
 import { get } from '@bablr/agast-helpers/path';
 import { freezeRecord, isString } from '@bablr/agast-helpers/object';
 import { parseTag, printString } from 'agast';
+import { getContext } from '../../../components/signal.js';
 
-function* __ls({ flags, dir, fs, cwd }) {
+function* __ls({ flags, dir }) {
+  let { fs, cwd } = getContext();
   let resolvedDir = dir ? [].concat(cwd(), [dir]) : cwd();
 
   let target = resolvedDir.length ? get(resolvedDir, fs()) : fs();
@@ -42,7 +44,7 @@ let ls = (dir, flags = freezeRecord({ all: false })) => {
     flags = freezeRecord({ all: flags.includes('a') });
   }
 
-  return ({ ctx: { fs, cwd } }) => __ls({ dir, flags, fs, cwd });
+  return __ls({ dir, flags });
 };
 
 export default ls;

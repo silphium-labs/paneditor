@@ -18,22 +18,24 @@ let applyEvent = (str, evt) => {
   return result;
 };
 
-export function* __TerminalApp({ command, evaluations, prevNode, keydown }) {
-  if (prevNode) {
-    yield prevNode;
-  } else {
-    yield '<div { class: "terminal-app" }>';
-    if (BList.getSize(evaluations())) {
-      // use solid component developed for tree view?
-      // it could incrementally redraw a btree
-      for (let { command } of BList.traverse(evaluations())) {
-        yield* ['<(Evaluation)>', Evaluation({ command, run: true }), '</>'];
-      }
-    }
+export function* __TerminalApp({ keydown }) {
+  let command = signal('');
+  // let command = signal(
+  //   buildNode(['<_Expression>', buildNode(['_:', '', '', '', buildNode(['<//>'])])]),
+  // );
+  let evaluations = signal(BList.fromValues([]));
 
-    yield* ['<(Evaluation)>', Evaluation({ command, run: false }), '</>'];
-    yield '</>';
+  yield '<div { class: "terminal-app" }>';
+  if (BList.getSize(evaluations())) {
+    // use solid component developed for tree view?
+    // it could incrementally redraw a btree
+    for (let { command } of BList.traverse(evaluations())) {
+      yield* ['<(Evaluation)>', Evaluation, freezeRecord({ command, run: true }), '</>'];
+    }
   }
+
+  yield* ['<(Evaluation)>', Evaluation, freezeRecord({ command, run: false }), '</>'];
+  yield '</>';
 
   on(keydown, (e) => {
     if (e.data.code === 'Enter') {
@@ -82,16 +84,8 @@ export function* __TerminalApp({ command, evaluations, prevNode, keydown }) {
   });
 }
 
-let TerminalApp = ({ keydown }) => {
-  let command = signal('');
-  // let command = signal(
-  //   buildNode(['<_Expression>', buildNode(['_:', '', '', '', buildNode(['<//>'])])]),
-  // );
-  let evaluations = signal(BList.fromValues([]));
-
-  return ({ prevNode }) => {
-    return __TerminalApp({ keydown, command, evaluations, prevNode });
-  };
+let TerminalApp = ({ prevNode, props }) => {
+  return prevNode || __TerminalApp(props);
 };
 
 export default freezeRecord({ name: 'terminal', component: TerminalApp });

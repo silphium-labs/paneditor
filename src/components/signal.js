@@ -6,18 +6,24 @@
 
 /* global queueMicrotask */
 
+let Owner = null;
+
+export const buildOwner = (context = null, parent = Owner ?? null) => {
+  if (context?.context) throw new Error();
+  return {
+    owned: undefined,
+    cleanups: undefined,
+    context: parent ? { ...parent.context, ...context } : context,
+    owner: parent,
+  };
+};
+
 export const equalFn = (a, b) => a === b;
 let signalOptions = { equals: equalFn };
 let ERROR = null;
 let STALE = 1;
 let PENDING = 2;
-let UNOWNED = {
-  owned: undefined,
-  cleanups: undefined,
-  context: null,
-  owner: null,
-};
-let Owner = null;
+let UNOWNED = buildOwner();
 let Listener = null;
 let Updates = null;
 let Effects = null;
@@ -33,14 +39,7 @@ export const send = (signal, value) => {
 export function createRoot(fn, owner = Owner) {
   let listener = Listener;
   let unowned = fn.length === 0;
-  let root = unowned
-    ? UNOWNED
-    : {
-        owned: undefined,
-        cleanups: undefined,
-        context: owner ? owner.context : {},
-        owner,
-      };
+  let root = unowned ? UNOWNED : buildOwner(owner ? owner.context : {}, owner);
   let updateFn = unowned ? () => fn() : () => fn(createDisposer(root));
 
   Owner = root;
@@ -54,17 +53,12 @@ export function createRoot(fn, owner = Owner) {
   }
 }
 
-export function* createComponentRoot(comp, owner = Owner) {
+export function* createComponentRoot(comp, owner = Owner, context = {}) {
   let listener = Listener;
   let unowned = comp.length === 0;
   let root = unowned
     ? UNOWNED
-    : {
-        owned: undefined,
-        cleanups: undefined,
-        context: owner ? owner.context : {},
-        owner,
-      };
+    : buildOwner(owner ? { ...owner.context, ...context } : context, owner);
 
   let iter, step, returnValue;
 
@@ -323,15 +317,6 @@ export const getContext = () => {
   return Owner?.context;
 };
 
-export const buildOwner = (context, parent = Owner) => {
-  return {
-    owned: undefined,
-    cleanups: undefined,
-    context: parent ? { ...parent.context, ...context } : context,
-    owner: parent,
-  };
-};
-
 export function runWithContext(context, fn) {
   let outer = Owner.context;
   let inner = { ...outer, ...context };
@@ -512,7 +497,8 @@ function* runComponentComputation(node) {
   let owner = Owner;
   let listener = Listener;
 
-  Listener = Owner = node;
+  Listener = node;
+  Owner = node.owner;
 
   try {
     let iter = node.fn(value)[Symbol.iterator]();
@@ -526,15 +512,16 @@ function* runComponentComputation(node) {
       Listener = listener;
       Owner = owner;
       returnValue = yield step.value;
-      Listener = Owner = node;
+      Listener = node;
+      Owner = node.owner;
     }
 
     nextValue = step.value;
   } catch (err) {
     if (node.pure) {
       node.state = STALE;
-      node.owned && node.owned.forEach((n) => cleanup(n));
-      node.owned = undefined;
+      node.owner.owned && node.owner.owned.forEach((n) => cleanup(n));
+      node.owner.owned = undefined;
     }
 
     // won't be picked up until next update
@@ -569,7 +556,8 @@ function runComputation(node) {
   let owner = Owner;
   let listener = Listener;
 
-  Listener = Owner = node;
+  Listener = node;
+  Owner = node.owner;
 
   try {
     nextValue = node.fn(value);
@@ -605,16 +593,13 @@ function createComputation(fn, init, pure = true, state = 0, user = false) {
   let c = {
     fn,
     state,
-    updatedAt: null,
-    owned: undefined,
-    sources: undefined,
-    sourceIndexes: undefined,
-    cleanups: undefined,
-    value: init,
-    owner: Owner,
-    context: Owner ? Owner.context : {},
     pure,
     user,
+    value: init,
+    updatedAt: null,
+    sources: undefined,
+    sourceIndexes: undefined,
+    owner: buildOwner(Owner ? Owner.context : {}, Owner),
   };
 
   if (Owner !== null && Owner !== UNOWNED) {
@@ -738,7 +723,11 @@ function markDownstream(node) {
 }
 
 function cleanup(node, recompute) {
-  let { sources = [], sourceIndexes = [], owned = [], cleanups = [] } = node;
+  let {
+    sources = [],
+    sourceIndexes = [],
+    owner: { owned = [], cleanups = [] },
+  } = node;
   let i;
 
   while (sources.length) {
@@ -762,8 +751,8 @@ function cleanup(node, recompute) {
 
   for (i = cleanups.length - 1; i >= 0; i--) cleanups[i]();
 
-  node.owned = undefined;
-  node.cleanups = undefined;
+  node.owner.owned = undefined;
+  node.owner.cleanups = undefined;
   node.state = 0;
 }
 

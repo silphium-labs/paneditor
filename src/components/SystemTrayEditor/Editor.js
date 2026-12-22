@@ -18,10 +18,8 @@ export function* __Editor({ activeApps, focusedApp }) {
   });
 }
 
-let Editor =
-  () =>
-  ({ ctx: { activeApps, focusedApp } }) => {
-    return __Editor({ activeApps, focusedApp });
-  };
+let Editor = ({ ctx: { activeApps, focusedApp } }) => {
+  return __Editor({ activeApps, focusedApp });
+};
 
 export default Editor;

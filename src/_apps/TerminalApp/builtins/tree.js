@@ -10,8 +10,8 @@ export function* __tree({ stream }) {
   return freezeRecord({ success: true, data: undefined });
 }
 
-export default ({ stream }) => {
-  return () => {
-    return __tree({ stream });
-  };
+let tree = ({ props }) => {
+  return __tree(props);
 };
+
+export default tree;

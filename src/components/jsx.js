@@ -27,6 +27,7 @@ import {
   printTag,
   Property,
   ShiftTag,
+  Object as Object_,
   traverseChildrenInner,
   TreeNode,
 } from 'agast';
@@ -39,8 +40,6 @@ import {
   createEffect,
   runWithContext,
   createRoot,
-  buildOwner,
-  runComponentWithOwner,
   getOwner,
 } from './signal.js';
 import classNames from 'classnames';
@@ -54,7 +53,7 @@ body.innerText = '';
 
 let porcelain = { porcelain: true };
 
-let Component = Symbol('Component');
+let CallNode = Symbol('CallNode');
 let HtmlNode = Symbol('HtmlNode');
 let HtmlStartIndex = Symbol('HtmlStartIndex');
 let Dispose = Symbol('Dispose');
@@ -267,9 +266,19 @@ let advanceMutablePath = (path, tag) => {
 
   let node = arrayLast(path);
 
+  if (tag_.type === CloseTag) {
+    let openTag = parseTag(node[0]);
+
+    if (openTag.value.isComponent) {
+      for (let i = node.length; i < 4; i++) {
+        node[i] = {};
+      }
+    }
+  }
+
   if ([OpenTag, CloseTag, LiteralTag].includes(tag_.type)) {
     node.push(printTag(tag_, { porcelain: true }));
-  } else if (tag_.type === Property || tag_.type === Function) {
+  } else if (tag_.type === Property || tag_.type === Function || tag_.type === Object_) {
     node.push(tag_.value);
   } else {
     let property = node.length > 1 && arrayLast(node);
@@ -309,10 +318,12 @@ let advanceMutablePath = (path, tag) => {
   }
 };
 
-export const render = (component) => {
+export const render = (callNode) => {
+  if (!callNode) throw new Error();
+
   return createRoot((dispose) => {
     let rootContext = {
-      [Component]: component,
+      [CallNode]: callNode,
       [Dispose]: dispose,
       [HtmlNode]: body,
       [HtmlStartIndex]: 0,
@@ -327,7 +338,7 @@ export const render = (component) => {
 };
 
 function __render() {
-  let iter = ___render()[Symbol.iterator]();
+  let iter = ___render();
   let step;
   do {
     step = iter.next();
@@ -349,86 +360,26 @@ function ___render() {
   let startIndexes = [];
   let startIndex = owner.context[HtmlStartIndex];
   let returnValue = undefined;
-  let iter = owner.context[Component]();
+  let iter = owner.context[CallNode][1]({
+    ctx: owner.context,
+    callNode: owner.context[CallNode],
+    /* prevCallNode, */ prevNode: htmlNode.agAST,
+  });
   let step = undefined;
   let lastNode = undefined;
 
-  outerloop: do {
-    if (htmlNode.children[startIndex]) {
-      let { context } = htmlNode.children[startIndex].owner;
-      debugger;
-      context[Dispose]();
-    }
-
+  callLoop: do {
     do {
       while (!(step = iter.next(returnValue)).done) {
         let tag_ = step.value;
 
         if (isPlainObject(tag_)) {
-          let { context: context_, scope } = tag_;
-
-          componentStack.push({ iter, resultPath, componentPath });
-
-          callStack.push({
-            owner,
-            iter,
-            componentStack,
-            holdingHTMLNode,
-            holding,
-            shiftStack,
-            resultPath,
-            componentPath,
-            htmlNode,
-            startIndexes,
-            startIndex,
-            step,
-            returnValue,
-          });
-
-          componentStack = [];
-          holdingHTMLNode = null;
-          holding = null;
-          shiftStack = [];
-          resultPath = [];
-          componentPath = [];
-          startIndexes = [];
-          // startIndex = existingStartIndex || htmlNode.children.length;
-          startIndex = htmlNode.children.length;
-          returnValue = undefined;
-          iter = undefined;
-          step = undefined;
-
-          iter = untrackComponent(() => {
-            let __dispose;
-            let _dispose = () => __dispose();
-            let newContext = {
-              ...owner.context,
-              ...context_,
-              [Component]: scope,
-              [Dispose]: _dispose,
-              [HtmlNode]: htmlNode,
-              [HtmlStartIndex]: startIndex,
-            };
-
-            owner = buildOwner(newContext, owner);
-
-            return createComponentRoot((dispose) => {
-              __dispose = dispose;
-              let initial = true;
-
-              return createComponentEffect(() => {
-                if (initial) {
-                  initial = false;
-
-                  return scope();
-                } else {
-                  runWithContext(newContext, __render());
-                }
-              });
-            }, owner);
-          })[Symbol.iterator]();
-
-          continue outerloop;
+          if (componentPath.length) {
+            advanceMutablePath(componentPath, tag_);
+          } else if (resultPath.length) {
+            advanceMutablePath(resultPath, tag_);
+          }
+          continue;
         }
 
         let tag = parseTag(tag_);
@@ -503,7 +454,7 @@ function ___render() {
                 }, owner);
               })[Symbol.iterator]();
 
-              continue outerloop;
+              continue callLoop;
             }
             break;
           }
@@ -619,7 +570,7 @@ function ___render() {
               let finishedNode = depth ? arrayLast(topPathFrame)[4] : topPathFrame;
 
               if (parseTag(finishedNode[0]).value.isComponent) {
-                let fn = finishedNode[1];
+                let callNode = finishedNode;
 
                 callStack.push({
                   owner,
@@ -650,11 +601,7 @@ function ___render() {
                 iter = undefined;
                 step = undefined;
 
-                let ctx = owner.context;
-                let callNode = finishedNode;
-                let prevNode = htmlNode.children[startIndex]?.agAST;
-                let comp = () => fn({ ctx, callNode, prevNode });
-
+                // if shouldRerender...
                 iter = untrackComponent(() => {
                   let dispose__;
                   let dispose_ = () => {
@@ -663,32 +610,47 @@ function ___render() {
 
                   let newContext = {
                     ...owner.context,
-                    [Component]: comp,
+                    ...callNode[3],
+                    [CallNode]: callNode,
                     [Dispose]: dispose_,
                     [HtmlNode]: htmlNode,
                     [HtmlStartIndex]: startIndex,
                   };
 
-                  owner = buildOwner(newContext, owner);
+                  return createComponentRoot(
+                    (dispose) => {
+                      let initial = true;
 
-                  return createComponentRoot((dispose) => {
-                    let initial = true;
+                      owner = getOwner();
+                      dispose__ = dispose;
 
-                    dispose__ = dispose;
+                      return createComponentEffect(() => {
+                        if (initial) {
+                          initial = false;
 
-                    return createComponentEffect(() => {
-                      if (initial) {
-                        initial = false;
+                          let ctx = owner.context;
+                          let callNode = finishedNode;
+                          let prevNode = htmlNode.children[startIndex]?.agAST;
+                          let component = callNode[1];
+                          let props = callNode[2];
 
-                        return comp();
-                      } else {
-                        __render();
-                      }
-                    });
-                  }, owner);
+                          return component({ ctx, props, callNode, /* prevCallNode, */ prevNode });
+                        } else {
+                          if (shouldRerender) {
+                            __render(iter);
+                          } else {
+                            // walk DOM tree
+                            owner.context[Dispose]();
+                          }
+                        }
+                      });
+                    },
+                    owner,
+                    newContext,
+                  );
                 })[Symbol.iterator]();
 
-                continue outerloop;
+                continue callLoop;
               }
             } else {
               let finishedHtmlNode = htmlNode;

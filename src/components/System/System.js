@@ -1,9 +1,11 @@
+import { freezeRecord } from '@bablr/agast-helpers/object';
+import { treeFromString } from '@bablr/agast-helpers/tree';
+
 import { signal } from '../signal.js';
 import SystemTray from '../SystemTray/SystemTray.js';
 import AppFrame from '../AppFrame/AppFrame.js';
+
 import './System.css';
-import { freezeRecord } from '@bablr/agast-helpers/object';
-import { treeFromString } from '@bablr/agast-helpers/tree';
 
 let defaultFs = treeFromString(`
   <Directory>
@@ -14,36 +16,30 @@ let defaultFs = treeFromString(`
     </>
   </>`);
 
+function* Children({ children }) {
+  yield children;
+}
+
 // prettier-ignore
-let System = ({ keydown, keyup }) => {
+function* __System ({ keydown, keyup }) {
   let cwd = signal(freezeRecord([]));
   let fs = signal(defaultFs);
   let activeApps = signal(freezeRecord([]));
   let focusedApp = signal(null);
+  let props = {};
   let context = { activeApps, focusedApp, cwd, fs };
-
-  return function* () {
-    yield '<div { class: "system" }>';
-    yield { context, *scope() {
-      // make sure this.context works in here
-      yield   '<(SystemTray)>';
-      yield   SystemTray({ keydown, keyup });
-      yield   '</>';
-      yield   '<(AppFrame)>';
-      yield   AppFrame({ keydown, keyup });
-      yield   '</>';
-    }};
-    yield '</>';
-  }
-
-  /*
-  return <div { class: "system" }>
-    { context, <__>
-      <(SystemTray({ keydown, keyup })) />
-      <(AppFrame({ keydown, keyup })) />
-    </> }
-  </>
-  */
+  
+  yield '<div { class: "system" }>';
+  yield* ['<(ContextProvider)>', Children, props, context];
+  yield*   ['<(SystemTray)>', SystemTray, { keydown, keyup }, '</>'];
+  yield*   ['<(AppFrame)>', AppFrame, { keydown, keyup }, '</>'];
+  yield   '</>';
+  debugger
+  yield '</>';
 }
+
+let System = ({ props }) => {
+  return __System(props);
+};
 
 export default System;

@@ -1,7 +1,9 @@
 import { printString } from 'agast';
 import { on, send, signal } from '../../components/signal.js';
 
-export function* __Command({ command, expanded }) {
+export function* __Command({ command }) {
+  let expanded = signal(false);
+
   yield '<span { class: "command" }>';
   // let { mousedown } = yield '<*node " " { class: "gap" } @{ mousedown } />';
   // if (expanded()) {
@@ -19,10 +21,8 @@ export function* __Command({ command, expanded }) {
   // });
 }
 
-let Command = ({ command }) => {
-  let expanded = signal(false);
-
-  return () => __Command({ command, expanded });
+let Command = (props) => {
+  return __Command(props);
 };
 
 export default Command;

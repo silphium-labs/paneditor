@@ -21,6 +21,6 @@ let time = signal(printTime(new Date()));
   send(time, printTime(now));
 })();
 
-let Clock = (props) => () => __Clock({ time });
+let Clock = () => __Clock({ time });
 
 export default Clock;

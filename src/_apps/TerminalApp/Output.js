@@ -12,8 +12,8 @@ export function* __Output({ output }) {
   yield '</>';
 }
 
-let Output = ({ output }) => {
-  return () => __Output({ output });
+let Output = ({ props }) => {
+  return __Output(props);
 };
 
 export default Output;

@@ -9,7 +9,5 @@ export function* __parseAs({ language, str, matcher = language.defaultMatcher })
 }
 
 export default (language, matcher, str) => {
-  return () => {
-    return __parseAs({ language, matcher, str });
-  };
+  return __parseAs({ language, matcher, str });
 };

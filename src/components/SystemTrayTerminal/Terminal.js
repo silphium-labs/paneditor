@@ -19,10 +19,8 @@ export function* __Terminal({ activeApps, focusedApp }) {
   });
 }
 
-let Terminal =
-  () =>
-  ({ ctx: { activeApps, focusedApp } }) => {
-    return __Terminal({ activeApps, focusedApp });
-  };
+let Terminal = ({ ctx: { activeApps, focusedApp } }) => {
+  return __Terminal({ activeApps, focusedApp });
+};
 
 export default Terminal;

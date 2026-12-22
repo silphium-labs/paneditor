@@ -10,7 +10,5 @@ export function* __parse({ str }) {
 }
 
 export default (str) => {
-  return () => {
-    return __parse({ str });
-  };
+  return __parse({ str });
 };

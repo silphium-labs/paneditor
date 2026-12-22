@@ -5,7 +5,5 @@ export function* __fail({ reason }) {
 }
 
 export default ({ reason } = {}) => {
-  return () => {
-    return __fail({ reason });
-  };
+  return __fail({ reason });
 };

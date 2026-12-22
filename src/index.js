@@ -3,7 +3,7 @@
 import { enableDragDropTouch } from 'drag-drop-touch';
 
 import './index.css';
-import { printTag } from 'agast';
+import { buildNode, printTag } from 'agast';
 import { render } from './components/jsx.js';
 import System from './components/System/System.js';
 import { on } from './components/signal.js';
@@ -14,7 +14,7 @@ enableDragDropTouch();
 
 function* Body() {
   let { keydown, keyup, drop, dragover } = yield `<body @{ keydown, keyup, drop, dragover }>`;
-  yield* [`<(System)>`, System({ keydown, keyup }), '</>'];
+  yield* [`<(System)>`, System, { keydown, keyup }, '</>'];
   yield '</>';
 
   on(drop, (e) => {
@@ -29,4 +29,4 @@ function* Body() {
   });
 }
 
-render(Body);
+render(buildNode(['<(Body)>', Body, {}, {}, '</>']));
