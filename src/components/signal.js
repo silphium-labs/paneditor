@@ -6,9 +6,9 @@
 
 /* global queueMicrotask */
 
-let Owner = null;
+let Owner = undefined;
 
-export const buildOwner = (context = null, parent = Owner ?? null) => {
+export const buildOwner = (context = null, parent = Owner) => {
   if (context?.context) throw new Error();
   return {
     owned: undefined,
@@ -723,11 +723,8 @@ function markDownstream(node) {
 }
 
 function cleanup(node, recompute) {
-  let {
-    sources = [],
-    sourceIndexes = [],
-    owner: { owned = [], cleanups = [] },
-  } = node;
+  let { sources = [], sourceIndexes = [], owner = buildOwner(null, null) } = node;
+  let { owned = [], cleanups = [] } = owner;
   let i;
 
   while (sources.length) {
@@ -751,8 +748,8 @@ function cleanup(node, recompute) {
 
   for (i = cleanups.length - 1; i >= 0; i--) cleanups[i]();
 
-  node.owner.owned = undefined;
-  node.owner.cleanups = undefined;
+  owner.owned = undefined;
+  owner.cleanups = undefined;
   node.state = 0;
 }
 

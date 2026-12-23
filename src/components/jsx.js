@@ -350,7 +350,17 @@ export const render = (callNode) => {
 };
 
 function __render() {
-  let iter = ___render();
+  let owner = getOwner();
+  let rootIter = owner.context[CallNode][1]({
+    props: owner.context[CallNode][2],
+    ctx: owner.context,
+    children: null, // TODO build children
+    /* prevCallNode, */ prevNode: undefined,
+  });
+  if (isArray(rootIter)) {
+    applyTagsToElement(body, streamFromTree(rootIter));
+  }
+  let iter = ___render(rootIter);
   let step;
   do {
     step = iter.next();
@@ -359,7 +369,7 @@ function __render() {
   return step.value;
 }
 
-function ___render() {
+function ___render(rootIter) {
   let callStack = [];
   // let componentStack = [];
   let holdingHTMLNode = null;
@@ -372,12 +382,7 @@ function ___render() {
   let startIndexes = [];
   let startIndex = owner.context[HtmlStartIndex];
   let returnValue = undefined;
-  let iter = owner.context[CallNode][1]({
-    props: owner.context[CallNode][2],
-    ctx: owner.context,
-    children: null, // TODO build children
-    /* prevCallNode, */ prevNode: htmlNode.agAST,
-  });
+  let iter = rootIter;
   let step = undefined;
   let lastNode = undefined;
 
@@ -659,25 +664,20 @@ function ___render() {
                         children,
                         /* prevCallNode, */ prevNode,
                       });
-                      if (initial) {
-                        initial = false;
-                        return iter_;
-                      } else {
-                        let shouldRerender = !isArray(iter_);
-                        if (shouldRerender) {
-                          let iter_ = component({
-                            ctx,
-                            props,
-                            children,
-                            /* prevCallNode, */ prevNode,
-                          });
-                          __render(iter_);
-                        } else {
-                          // walk DOM tree
 
-                          // disposes the newly-created component context
-                          owner.context[Dispose]();
+                      if (isArray(iter_)) {
+                        debugger;
+                      } else {
+                        if (initial) {
+                          initial = false;
+                          return iter_;
+                        } else {
+                          __render(iter_);
                         }
+                        // walk DOM tree
+
+                        // disposes the newly-created component context
+                        owner.context[Dispose]();
                       }
                     });
                   },
