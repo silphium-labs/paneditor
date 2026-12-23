@@ -30,11 +30,11 @@ export function* __TerminalApp({ keydown }) {
     // use solid component developed for tree view?
     // it could incrementally redraw a btree
     for (let { command } of BList.traverse(evaluations())) {
-      yield* ['<(Evaluation)>', Evaluation, freezeRecord({ command, run: true }), '</>'];
+      yield* ['<(Evaluation)>', Evaluation, { command, run: true }, '</>'];
     }
   }
 
-  yield* ['<(Evaluation)>', Evaluation, freezeRecord({ command, run: false }), '</>'];
+  yield* ['<(Evaluation)>', Evaluation, { command, run: false }, '</>'];
   yield '</>';
 
   on(keydown, (e) => {
@@ -46,10 +46,10 @@ export function* __TerminalApp({ keydown }) {
         if (BList.getSize(newEvaluations)) {
           newEvaluations = BList.replaceAt(
             -1,
-            freezeRecord({
+            {
               command: () => command_,
               result: null,
-            }),
+            },
             newEvaluations,
           );
         }

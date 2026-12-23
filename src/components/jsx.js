@@ -663,7 +663,6 @@ function ___render() {
                         initial = false;
                         return iter_;
                       } else {
-                        debugger;
                         let shouldRerender = !isArray(iter_);
                         if (shouldRerender) {
                           let iter_ = component({

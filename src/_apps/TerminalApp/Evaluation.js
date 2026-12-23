@@ -46,75 +46,77 @@ let builtins = Object.assign(Object.create(null), {
   tree,
 });
 
-export function* __Evaluation({ command }) {
+export function* __Evaluation({ command, run }) {
   let returnValue = signal();
   let output = () => null;
 
-  output = () =>
-    (function* __output() {
-      try {
-        let text = command();
-        let tree = parse(m`_: <^_Expression />`, text);
-        let iter = evaluate(tree, builtins);
-        let step;
-        let stepReturnValue;
-        let value = evaluateReturn(iter);
+  if (run) {
+    output = () =>
+      (function* __output() {
+        try {
+          let text = command();
+          let tree = parse(m`_: <^_Expression />`, text);
+          let iter = evaluate(tree, builtins);
+          let step;
+          let stepReturnValue;
+          let value = evaluateReturn(iter);
 
-        if (parseTag(getRoot(tree)[0]).value.name === Symbol.for('CallExpression')) {
-          iter = untrackComponent(() => value({ ctx: getContext() }));
+          if (parseTag(getRoot(tree)[0]).value.name === Symbol.for('CallExpression')) {
+            iter = untrackComponent(() => value({ ctx: getContext() }));
 
-          while (!(step = iter.next(stepReturnValue)).done) {
-            stepReturnValue = undefined;
-            let { value } = step;
+            while (!(step = iter.next(stepReturnValue)).done) {
+              stepReturnValue = undefined;
+              let { value } = step;
 
-            let tag = parseTag(value);
+              let tag = parseTag(value);
 
-            if (tag.type === OpenTag) {
-              let { type, name, literalValue, events, isSelfClosing } = tag.value;
+              if (tag.type === OpenTag) {
+                let { type, name, literalValue, events, isSelfClosing } = tag.value;
 
-              if (printTag(tag) === '<^>') {
-                yield value;
+                if (printTag(tag) === '<^>') {
+                  yield value;
+                } else {
+                  let newTag = buildOpen(
+                    buildFlags(tag.value),
+                    type,
+                    'node',
+                    literalValue,
+                    freezeRecord({ name }),
+                    events,
+                    isSelfClosing,
+                  );
+
+                  yield printOpen(newTag);
+                }
               } else {
-                let newTag = buildOpen(
-                  buildFlags(tag.value),
-                  type,
-                  'node',
-                  literalValue,
-                  freezeRecord({ name }),
-                  events,
-                  isSelfClosing,
-                );
-
-                yield printOpen(newTag);
+                yield value;
               }
-            } else {
-              yield value;
             }
+
+            value = step.value;
+
+            if (!isDeepRecord(value)) {
+              value = freezeRecord({
+                success: false,
+                data: freezeRecord({ reason: 'BAD_RETURN_VALUE' }),
+              });
+            }
+          } else {
+            value = freezeRecord({ success: true, data: value });
           }
 
-          value = step.value;
-
-          if (!isDeepRecord(value)) {
-            value = freezeRecord({
+          send(returnValue, value);
+        } catch (e) {
+          send(
+            returnValue,
+            freezeRecord({
               success: false,
-              data: freezeRecord({ reason: 'BAD_RETURN_VALUE' }),
-            });
-          }
-        } else {
-          value = freezeRecord({ success: true, data: value });
+              data: freezeRecord({ reason: 'EVAL_ERROR', message: e.message }),
+            }),
+          );
         }
-
-        send(returnValue, value);
-      } catch (e) {
-        send(
-          returnValue,
-          freezeRecord({
-            success: false,
-            data: freezeRecord({ reason: 'EVAL_ERROR', message: e.message }),
-          }),
-        );
-      }
-    })();
+      })();
+  }
 
   yield '<div { class: "evaluation" }>';
   yield '<div { class: "input" }>';
