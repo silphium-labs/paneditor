@@ -1,5 +1,6 @@
 import { freezeRecord } from '@bablr/agast-helpers/object';
 import { treeFromString } from '@bablr/agast-helpers/tree';
+import { streamFromTree } from '@bablr/agast-helpers/stream';
 
 import { signal } from '../signal.js';
 import SystemTray from '../SystemTray/SystemTray.js';
@@ -17,7 +18,7 @@ let defaultFs = treeFromString(`
   </>`);
 
 function* Children({ children }) {
-  yield children;
+  yield* streamFromTree(children);
 }
 
 // prettier-ignore
@@ -34,7 +35,6 @@ function* __System ({ keydown, keyup }) {
   yield*   ['<(SystemTray)>', SystemTray, { keydown, keyup }, '</>'];
   yield*   ['<(AppFrame)>', AppFrame, { keydown, keyup }, '</>'];
   yield   '</>';
-  debugger
   yield '</>';
 }
 

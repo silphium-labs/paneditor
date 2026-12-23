@@ -29,4 +29,4 @@ function* Body() {
   });
 }
 
-render(buildNode(['<(Body)>', Body, {}, {}, '</>']));
+render(buildNode(['<(Body)>', Body, {}, {}, '', '</>']));
