@@ -21,7 +21,7 @@ export function* __Command({ command }) {
   // });
 }
 
-let Command = (props) => {
+let Command = ({ props }) => {
   return __Command(props);
 };
 

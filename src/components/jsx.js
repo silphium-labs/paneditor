@@ -373,8 +373,9 @@ function ___render() {
   let startIndex = owner.context[HtmlStartIndex];
   let returnValue = undefined;
   let iter = owner.context[CallNode][1]({
+    props: owner.context[CallNode][2],
     ctx: owner.context,
-    callNode: owner.context[CallNode],
+    children: null, // TODO build children
     /* prevCallNode, */ prevNode: htmlNode.agAST,
   });
   let step = undefined;
@@ -645,27 +646,37 @@ function ___render() {
                     dispose__ = dispose;
 
                     return createComponentEffect(() => {
+                      let ctx = owner.context;
+                      let callNode = finishedNode;
+                      let prevNode = htmlNode.children[startIndex]?.agAST;
+                      let component = callNode[1];
+                      let props = callNode[2];
+                      let children = callNode[4][4];
+
+                      let iter_ = component({
+                        ctx,
+                        props,
+                        children,
+                        /* prevCallNode, */ prevNode,
+                      });
                       if (initial) {
                         initial = false;
-
-                        let ctx = owner.context;
-                        let callNode = finishedNode;
-                        let prevNode = htmlNode.children[startIndex]?.agAST;
-                        let component = callNode[1];
-                        let props = callNode[2];
-                        let children = callNode[4][4];
-
-                        return component({
-                          ctx,
-                          props,
-                          children,
-                          /* prevCallNode, */ prevNode,
-                        });
+                        return iter_;
                       } else {
+                        debugger;
+                        let shouldRerender = !isArray(iter_);
                         if (shouldRerender) {
-                          __render(iter);
+                          let iter_ = component({
+                            ctx,
+                            props,
+                            children,
+                            /* prevCallNode, */ prevNode,
+                          });
+                          __render(iter_);
                         } else {
                           // walk DOM tree
+
+                          // disposes the newly-created component context
                           owner.context[Dispose]();
                         }
                       }
