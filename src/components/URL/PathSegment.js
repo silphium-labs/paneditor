@@ -6,9 +6,12 @@ export function* __PathSegment({ cwd }) {
   yield '</>';
 }
 
-let PathSegment =
-  ({ cwd }) =>
-  () =>
-    __PathSegment({ cwd });
+let PathSegment = ({ cwd }) => {
+  return {
+    [Symbol.iterator]() {
+      return __PathSegment({ cwd });
+    },
+  };
+};
 
 export default PathSegment;

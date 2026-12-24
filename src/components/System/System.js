@@ -39,7 +39,11 @@ function* __System ({ keydown, keyup }) {
 }
 
 let System = ({ props }) => {
-  return __System(props);
+  return {
+    [Symbol.iterator]() {
+      return __System(props);
+    },
+  };
 };
 
 export default System;

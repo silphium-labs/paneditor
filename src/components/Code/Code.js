@@ -43,6 +43,12 @@ function* __Code({ data }) {
   yield '</>';
 }
 
-let Code = ({ props }) => __Code(props);
+let Code = ({ props }) => {
+  return {
+    [Symbol.iterator]() {
+      return __Code(props);
+    },
+  };
+};
 
 export default Code;

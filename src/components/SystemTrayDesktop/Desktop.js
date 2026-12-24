@@ -19,7 +19,11 @@ export function* __Desktop({ activeApps, focusedApp }) {
 }
 
 let Desktop = ({ ctx: { activeApps, focusedApp } }) => {
-  return __Desktop({ activeApps, focusedApp });
+  return {
+    [Symbol.iterator]() {
+      return __Desktop({ activeApps, focusedApp });
+    },
+  };
 };
 
 export default Desktop;

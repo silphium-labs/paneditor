@@ -85,7 +85,8 @@ export function* __TerminalApp({ keydown }) {
 }
 
 let TerminalApp = ({ prevNode, props }) => {
-  return prevNode || __TerminalApp(props);
+  // prettier-ignore
+  return (prevNode || { [Symbol.iterator]() { return __TerminalApp(props); } });
 };
 
 export default freezeRecord({ name: 'terminal', component: TerminalApp });

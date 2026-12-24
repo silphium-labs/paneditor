@@ -21,6 +21,12 @@ let time = signal(printTime(new Date()));
   send(time, printTime(now));
 })();
 
-let Clock = () => __Clock({ time });
+let Clock = () => {
+  return {
+    [Symbol.iterator]() {
+      return __Clock({ time });
+    },
+  };
+};
 
 export default Clock;

@@ -22,7 +22,11 @@ export function* __Command({ command }) {
 }
 
 let Command = ({ props }) => {
-  return __Command(props);
+  return {
+    [Symbol.iterator]() {
+      return __Command(props);
+    },
+  };
 };
 
 export default Command;

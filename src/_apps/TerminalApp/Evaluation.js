@@ -167,7 +167,8 @@ export function* __Evaluation({ command, run }) {
 }
 
 let Evaluation = ({ props, prevNode }) => {
-  return prevNode || __Evaluation(props);
+  // prettier-ignore
+  return prevNode || { [Symbol.iterator]() { return __Evaluation(props) } };
 };
 
 export default Evaluation;

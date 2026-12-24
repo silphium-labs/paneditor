@@ -44,6 +44,7 @@ import {
   runWithContext,
   createRoot,
   getOwner,
+  createRenderEffect,
 } from './signal.js';
 import classNames from 'classnames';
 import { streamFromTree } from 'bablr/enhanceable';
@@ -343,20 +344,20 @@ export const render = (callNode) => {
 
     return runWithContext(rootContext, () => {
       return createEffect(() => {
-        return __render();
+        let owner = getOwner();
+        let rootIter = owner.context[CallNode][1]({
+          props: owner.context[CallNode][2],
+          ctx: owner.context,
+          children: null, // TODO build children
+          /* prevCallNode, */ prevNode: undefined,
+        });
+        return __render(rootIter);
       });
     });
   });
 };
 
-function __render() {
-  let owner = getOwner();
-  let rootIter = owner.context[CallNode][1]({
-    props: owner.context[CallNode][2],
-    ctx: owner.context,
-    children: null, // TODO build children
-    /* prevCallNode, */ prevNode: undefined,
-  });
+function __render(rootIter) {
   if (isArray(rootIter)) {
     applyTagsToElement(body, streamFromTree(rootIter));
   }
@@ -650,30 +651,33 @@ function ___render(rootIter) {
                     owner = getOwner();
                     dispose__ = dispose;
 
-                    return createComponentEffect(() => {
+                    return createRenderEffect(() => {
                       let ctx = owner.context;
+                      let { [HtmlNode]: htmlNode, [HtmlStartIndex]: startIndex } = ctx;
                       let callNode = finishedNode;
                       let prevNode = htmlNode.children[startIndex]?.agAST;
                       let component = callNode[1];
                       let props = callNode[2];
                       let children = callNode[4][4];
 
-                      let iter_ = component({
+                      let iterable = component({
                         ctx,
                         props,
                         children,
                         /* prevCallNode, */ prevNode,
                       });
 
-                      if (isArray(iter_)) {
+                      if (isArray(iterable)) {
                         owner.context[Dispose]();
                       } else {
-                        if (initial) {
-                          initial = false;
-                          return iter_;
-                        } else {
-                          __render(iter_);
-                        }
+                        return createComponentEffect(() => {
+                          if (initial) {
+                            initial = false;
+                            return iterable[Symbol.iterator]();
+                          } else {
+                            __render(iterable[Symbol.iterator]());
+                          }
+                        });
                         // walk DOM tree
                       }
                     });
@@ -681,7 +685,7 @@ function ___render(rootIter) {
                   owner,
                   newContext,
                 );
-              })[Symbol.iterator]();
+              });
 
               continue callLoop;
             }

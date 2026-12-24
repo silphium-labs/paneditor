@@ -23,7 +23,11 @@ function* __SystemTray () {
 }
 
 let SystemTray = ({ props }) => {
-  return __SystemTray(props);
+  return {
+    [Symbol.iterator]() {
+      return __SystemTray(props);
+    },
+  };
 };
 
 export default SystemTray;

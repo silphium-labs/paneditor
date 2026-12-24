@@ -23,7 +23,11 @@ export function* __URL({ focusedApp, cwd }) {
 }
 
 let URL = ({ ctx: { focusedApp, cwd } }) => {
-  return __URL({ focusedApp, cwd });
+  return {
+    [Symbol.iterator]() {
+      return __URL({ focusedApp, cwd });
+    },
+  };
 };
 
 export default URL;

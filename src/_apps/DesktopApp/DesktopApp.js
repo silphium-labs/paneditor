@@ -1,5 +1,5 @@
 import './DesktopApp.css';
-import { getContext, on } from '../../components/signal.js';
+import { on } from '../../components/signal.js';
 import { get } from '@bablr/agast-helpers/path';
 import { parseTag, printString } from 'agast';
 import * as Node from 'agast/node';
@@ -26,7 +26,11 @@ export function* __DesktopApp({ fs }) {
 let DesktopApp = ({ ctx }) => {
   let { fs } = ctx;
 
-  return __DesktopApp({ fs });
+  return {
+    [Symbol.iterator]() {
+      return __DesktopApp({ fs });
+    },
+  };
 };
 
 export default freezeRecord({ name: 'desktop', component: DesktopApp });

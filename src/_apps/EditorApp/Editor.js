@@ -274,6 +274,12 @@ function* __Editor() {
   yield '</>';
 }
 
-let EditorApp = ({ fs }) => __Editor({ fs });
+let EditorApp = ({ fs }) => {
+  return {
+    [Symbol.iterator]() {
+      return __Editor({ fs });
+    },
+  };
+};
 
 export default freezeRecord({ name: 'editor', component: EditorApp });

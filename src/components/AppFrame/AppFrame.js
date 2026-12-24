@@ -37,7 +37,12 @@ export function *__AppFrame({ activeApps, focusedApp, keydown, keyup }) {
   });
 }
 
-let AppFrame = ({ ctx: { activeApps, focusedApp }, props: { keydown, keyup } }) =>
-  __AppFrame({ activeApps, focusedApp, keydown, keyup });
+let AppFrame = ({ ctx: { activeApps, focusedApp }, props: { keydown, keyup } }) => {
+  return {
+    [Symbol.iterator]() {
+      return __AppFrame({ activeApps, focusedApp, keydown, keyup });
+    },
+  };
+};
 
 export default AppFrame;

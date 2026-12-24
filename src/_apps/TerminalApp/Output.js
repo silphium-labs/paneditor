@@ -13,7 +13,11 @@ export function* __Output({ output }) {
 }
 
 let Output = ({ props }) => {
-  return __Output(props);
+  return {
+    [Symbol.iterator]() {
+      return __Output(props);
+    },
+  };
 };
 
 export default Output;

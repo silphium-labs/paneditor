@@ -170,6 +170,12 @@ export function createComponentEffect(gen, value, options) {
   return runComponentComputation(c);
 }
 
+export function createRenderEffect(fn, value, options) {
+  let c = createComputation(fn, value, false, STALE);
+
+  return runComputation(c).value;
+}
+
 export function createEffect(fn, value, options) {
   let user = !options || !options.render;
   let c = createComputation(fn, value, false, STALE, user);
