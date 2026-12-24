@@ -666,7 +666,7 @@ function ___render(rootIter) {
                       });
 
                       if (isArray(iter_)) {
-                        debugger;
+                        owner.context[Dispose]();
                       } else {
                         if (initial) {
                           initial = false;
@@ -675,9 +675,6 @@ function ___render(rootIter) {
                           __render(iter_);
                         }
                         // walk DOM tree
-
-                        // disposes the newly-created component context
-                        owner.context[Dispose]();
                       }
                     });
                   },
